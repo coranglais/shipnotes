@@ -4,9 +4,9 @@ This is the living status document for shipnotes. Claude Code updates it after e
 
 ## Current status
 
-**Phase:** Logger done. Ready for Task 4 (commit and version sources).
+**Phase:** Commit & version sources done. Ready for Task 5 (LLM provider + prompt template).
 
-**Next task:** Task 4 — Commit and version sources.
+**Next task:** Task 5 — LLM provider and prompt template.
 
 ## Task status
 
@@ -16,7 +16,7 @@ This is the living status document for shipnotes. Claude Code updates it after e
 | 1 | Repo scaffold | Done | 2026-04-23 |
 | 2 | Config loader | Done | 2026-04-23 |
 | 3 | Logger | Done | 2026-04-23 |
-| 4 | Commit and version sources | Not started | — |
+| 4 | Commit and version sources | Done | 2026-04-23 |
 | 5 | LLM provider and prompt template | Not started | — |
 | 6 | Output formatter | Not started | — |
 | 7 | Pipeline, step base, state | Not started | — |
@@ -156,6 +156,8 @@ If any of these are wrong, flag them before I start Task 1:
 - **Plan amendment (2026-04-23, Task 2):** Per Task 0 review answer 2 (reconfirmed in the Task 2 preflight note), IMPLEMENTATION_PLAN.md Task 2 now requires unknown keys at any nesting level to throw (not just top-level). Test minimum bumped from 6 to 7 to cover a nested unknown key case (`app.foo: bar`). `ConfigException.path` tracks the YAML path of the offending key so error messages point at the right section.
 - **Task 2 (2026-04-23):** Implemented `lib/src/config.dart` with typed classes for every section, defaults applied at load time, and strict unknown-key enforcement at every nesting level via an internal `_Section` helper. 7/7 tests pass. The upload V2 placeholder fields in `example/shipnotes.yaml` are commented out so strict validation does not fire on them in the smoke test.
 - **Task 3 (2026-04-23):** Implemented `lib/src/logger.dart` with `LogLevel` enum and `Logger` class. TTY detection: colors enabled only when no custom sink is passed AND `stdout.hasTerminal` — passing any custom sink disables colors (the unified rule satisfies both the DESIGN requirement and the test that injects a non-TTY sink). `warn`/`error`/`failure` go to stderr; `debug`/`info`/`step`/`success` go to stdout. `step`/`success`/`failure` are semantic outputs and ignore level filtering. Redaction uses case-insensitive regex `/key|secret|token|password/`. Added an optional `errorSink` constructor parameter (additive, non-breaking) to keep the class testable for warn/error later; the spec's signature only listed `sink`. 6/6 tests pass (min was 4).
+- **Plan amendment (2026-04-23, Task 4):** Per Task 0 review answer 3, IMPLEMENTATION_PLAN.md Task 4's PubspecVersionSource requirement clarified: output preserves input shape — build number incremented by 1 if present, absent if input has none. The original "always incremented by 1 in any bump" wording was ambiguous for the no-build case.
+- **Task 4 (2026-04-23):** Implemented the four source files. **Deviation from the literal plan spec:** the plan specified a null-byte (`\x00`) field separator for `git log --format=...`. This truncates the `--format` arg on Windows (and also on POSIX in theory — argv strings are NUL-terminated). Switched to `\x1f` (ASCII Unit Separator) for fields and kept `\x1e` (Record Separator) for records; both are control characters that don't appear in real commit messages. `Commit.type` regex handles `type:`, `type(scope):`, `type!:`, `type(scope)!:` (conventional-commits with breaking-change marker). `PubspecVersionSource` uses two regexes: `_versionLinePattern` for finding/replacing the version line in pubspec content (preserves surrounding content and line endings via a trailing whitespace capture), and `_semverPattern` for parsing a standalone version string in `bumpVersion`. Tests: 7 git_commit_source (min 5), 6 pubspec_version_source (min 5); all 26 tests in the suite pass.
 
 ## Follow-up work
 

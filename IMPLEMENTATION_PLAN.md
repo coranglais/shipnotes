@@ -461,7 +461,7 @@ abstract class VersionSource {
 **PubspecVersionSource requirements:**
 
 - Parses `version: X.Y.Z+BUILD` from `pubspec.yaml`.
-- Build number is optional in input; always incremented by 1 in any bump.
+- Build number is optional in input. **Output preserves input shape**: if the input has a build number it is incremented by 1; if the input has no build number the output also has no build number. (Per Task 0 review answer 3 — `1.2.3` → `1.2.4`, `1.2.3+5` → `1.2.4+6`.)
 - `patch` bump: `1.2.3+45` → `1.2.4+46`.
 - `minor` bump: `1.2.3+45` → `1.3.0+46`.
 - `major` bump: `1.2.3+45` → `2.0.0+46`.
