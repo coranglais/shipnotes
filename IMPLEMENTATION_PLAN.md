@@ -664,9 +664,10 @@ class Pipeline {
   - `run_tests`: `dart test` must exit 0 (or `flutter test` if `pubspec.yaml` has `flutter:` key — detect and choose).
   - `run_arb_consistency_check`: if `arb_directory` is set, check that every key in `arb_template` exists in every other `.arb` file in that directory and that placeholders match. Skip silently if `arb_directory` unset.
   - Env check: `ANTHROPIC_API_KEY` must be set.
+  - `.shipnotes/` gitignore check (soft): if the target repo's `.gitignore` does not contain a `.shipnotes/` entry, prompt interactively `"Add .shipnotes/ to .gitignore? [Y/n]"` and append on yes. Skipped under `--skip-confirmation`. If the user declines, log a warning and continue — this check does **not** fail preflight. Runs regardless of config flags. The "once per repo" contract is implemented by checking for the `.shipnotes/` entry before prompting. (DESIGN.md §State is authoritative on this behavior; added here per Task 0 review.)
 - Each check logs its name and pass/fail status via `logger.success`/`logger.failure`.
 - On overall failure, throws with a summary of which check(s) failed.
-- No outputs to persist — preflight is idempotent.
+- Preflight is idempotent with one exception: on user consent, it appends `.shipnotes/` to the target repo's `.gitignore`. No outputs to persist.
 
 **VersionBumpStep requirements:**
 
@@ -686,7 +687,7 @@ class Pipeline {
 
 **Tests required:**
 
-- `test/steps/preflight_test.dart` (minimum 6): clean repo passes, dirty repo fails, wrong branch fails, analyze failure fails, missing env var fails, ARB mismatch fails with clear message.
+- `test/steps/preflight_test.dart` (minimum 8): clean repo passes, dirty repo fails, wrong branch fails, analyze failure fails, missing env var fails, ARB mismatch fails with clear message, `.gitignore` prompt adds entry on yes, `.gitignore` prompt logs warning and continues on decline (and is bypassed under `--skip-confirmation`).
 - `test/steps/version_bump_test.dart` (minimum 3): patch bump outputs correct versions, minor bump, major bump.
 - `test/steps/collect_commits_test.dart` (minimum 4): commits since tag, commits with no prior tag, skip_prefixes filtering works, zero-commits warning.
 

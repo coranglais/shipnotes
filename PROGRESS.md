@@ -4,9 +4,9 @@ This is the living status document for shipnotes. Claude Code updates it after e
 
 ## Current status
 
-**Phase:** Pre-development — plan review complete, awaiting human response before Task 1.
+**Phase:** Task 0 complete; plan amendment applied; Task 1 in progress.
 
-**Next task:** Task 1 — Repo scaffold (blocked on human response to Task 0 Review below).
+**Next task:** Task 1 — Repo scaffold.
 
 ## Task status
 
@@ -29,6 +29,74 @@ This is the living status document for shipnotes. Claude Code updates it after e
 
 Read DESIGN.md and IMPLEMENTATION_PLAN.md end-to-end. The plan is coherent and thorough; the items below are the points worth resolving (or at least acknowledging) before Task 1 begins.
 
+## Human Answers (Task 0)
+
+All seven questions are answered below. Proceed with Task 1 after reading.
+
+1. **build_runner:** Drop it from dev_dependencies. Correctly identified 
+   as unused. Take option (a).
+
+2. **Unknown nested keys:** Throw at every level, not just top-level. 
+   Update Task 2's spec to reflect this and add a test case covering a 
+   nested unknown key. Strict validation everywhere.
+
+3. **Version bump with no build number:** Preserve the input shape. 
+   `1.2.3` → `1.2.4` (no build number introduced). `1.2.3+5` → `1.2.4+6`. 
+   Your recommended behavior is correct.
+
+4. **Prompt asset resolution / AOT:** V1 explicitly targets `dart run` 
+   invocation. Add a note to Follow-up work in PROGRESS.md: "AOT-compiled 
+   distribution requires a different asset-loading strategy (likely 
+   prompts compiled into Dart source, or bundled alongside binary). 
+   Address when approaching V2 / pub.dev publication." Your analysis is 
+   correct; don't solve it in V1.
+
+5. **.shipnotes/ gitignore prompt (DESIGN/Task 8 inconsistency):** 
+   DESIGN.md is authoritative here. Fold the behavior into Task 8's 
+   PreflightStep: soft check that runs interactively, asks once per 
+   repo, exempt under `--skip-confirmation`. If the user declines, 
+   preflight does not fail — just logs a warning and continues. Treat 
+   this as a plan amendment rather than ambiguity: IMPLEMENTATION_PLAN.md 
+   Task 8 should be updated to list this check alongside the others. 
+   Note the amendment in PROGRESS.md.
+
+6. **Unknown locale codes:** Throw with a clear message listing the 
+   unknown code and instructions to add it to the map. Take option (a). 
+   Fail loud matches the plan's general stance.
+
+7. **Integration test build override:** Take option (a) — fixture's 
+   shipnotes.yaml overrides `build_command` to a benign command like 
+   `touch build/app/outputs/bundle/release/app-release.aab` (with 
+   appropriate mkdir -p). Keeps Pipeline's public surface unchanged, 
+   uses the real config path. Correct instinct.
+
+### On the design decisions section
+
+Reviewed the three design decisions you flagged. All three are intentional 
+and correct — proceed without change.
+
+### On the assumptions section
+
+All five assumptions are correct. Proceed with them:
+
+1. Cross-platform (Windows/macOS/Linux) is required. Use `Process.run` 
+   with arg lists, not shell strings. `package:path` for path handling.
+
+2. Flutter toolchain is NOT required to run shipnotes' own tests. Mock 
+   flutter-invoking paths in tests.
+
+3. All subprocesses (git, dart, flutter) run with `workingDirectory:` 
+   set to the target repo's root, not shipnotes' own directory. This 
+   is the natural CLI convention.
+
+4. Config path resolves relative to the invoking cwd. Standard.
+
+5. Integration test uses `addTearDown` for cleanup — runs even on 
+   test failure. Correct.
+   
+Proceed with Task 1. Ping if anything else surfaces.
+
+
 ### `pubspec.lock` — commit it
 
 **Decision: yes, commit `pubspec.lock`. No reason to deviate from the plan's tentative position.**
@@ -48,10 +116,6 @@ The `.gitignore` in Task 1 already has an explanatory comment about this, which 
 4. **Task 5 — prompt asset resolution when compiled.** `PromptTemplate.loadFromAsset` uses `package:path` to resolve `lib/src/llm/prompts/release_notes.prompt`. This works under `dart run` and `dart test` via package_config.json, but `dart compile exe` produces a self-contained binary that cannot read files out of the source tree. V1 constraint is implicitly "invoke via `dart run`" — worth making that explicit, and worth treating AOT-compiled distribution as V2 follow-up work. (I'll note this in Follow-up below.)
 
 5. **Task 8 vs DESIGN.md — `.shipnotes/` gitignore prompt.** DESIGN.md §State says: *"The `.shipnotes/` directory is added to the target repo's `.gitignore` by the preflight step if not already present (with the user's permission — preflight asks once per repo)."* Task 8's PreflightStep requirements do not mention this behavior. Which is authoritative? I'd recommend folding it into Task 8's preflight checks (as a soft check that asks interactively, exempt under `--skip-confirmation`).
-
-6. **Task 9 — unknown locale codes in `locales_human` map.** The hardcoded ISO-code-to-human-name map covers at least `[en, es, fr, ca, ru, cs]` from the example config. What if a future config lists `de` or `pt-BR`? Three options: (a) throw with a clear message, (b) fall back to the raw code, (c) fall back to the code and warn. Recommend (a) — fail loud, keep the map exhaustive, and add entries as needed. This matches the plan's general "fail loud" stance.
-
-7. **Task 11 — how does the integration test override `BuildStep`'s command?** The plan says "Mocks the BuildStep's command to a no-op that touches the expected artifact file." Plausible mechanisms: (a) set `build_command: <benign shell command>` in the fixture's `shipnotes.yaml`, (b) subclass `BuildStep` in the test and inject it into the Pipeline, (c) add a test-only seam in StepOptions. Recommend (a) — it's the simplest and uses the real config path — e.g., a small Dart script or a `touch` command that creates the expected `.aab` path. This keeps Pipeline's public surface unchanged.
 
 ### Questionable design decisions
 
@@ -75,12 +139,12 @@ If any of these are wrong, flag them before I start Task 1:
 
 ## Open questions
 
-See "Task 0 Review" above. The items flagged there are the open questions for human resolution.
+*(None active. All seven items from the Task 0 review have been answered and applied — see "Human Answers (Task 0)" above and "Notes and deviations" below.)*
 
 ## Notes and deviations
 
-*(Empty — to be populated by CC as tasks are completed.)*
+- **Plan amendment (2026-04-23):** Per Task 0 review answer 5, IMPLEMENTATION_PLAN.md Task 8 has been updated to include the `.shipnotes/` gitignore soft check in PreflightStep's check list, and the test minimum for `test/steps/preflight_test.dart` was raised from 6 to 8 to cover the prompt-add, prompt-decline, and skip-confirmation branches. DESIGN.md §State was the authoritative source for this behavior.
 
 ## Follow-up work
 
-- **AOT-compiled distribution.** `PromptTemplate.loadFromAsset` reads from the source tree; a `dart compile exe` binary cannot. V2 should either bundle prompts at compile time (e.g., via a build step that generates a Dart file from the `.prompt` files) or adopt a different asset-loading strategy. Not blocking V1.
+- **AOT-compiled distribution.** V1 targets `dart run` invocation only. A `dart compile exe` binary cannot read prompt files out of the source tree via `PromptTemplate.loadFromAsset`. Address when approaching V2 / pub.dev publication — likely by either (a) generating a Dart source file at build time that embeds the prompt strings, or (b) bundling the prompts directory alongside the compiled binary. Not blocking V1.
