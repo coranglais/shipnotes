@@ -4,9 +4,9 @@ This is the living status document for shipnotes. Claude Code updates it after e
 
 ## Current status
 
-**Phase:** Config loader done. Ready for Task 3 (logger).
+**Phase:** Logger done. Ready for Task 4 (commit and version sources).
 
-**Next task:** Task 3 — Logger.
+**Next task:** Task 4 — Commit and version sources.
 
 ## Task status
 
@@ -15,7 +15,7 @@ This is the living status document for shipnotes. Claude Code updates it after e
 | 0 | Plan review | Done | 2026-04-18 |
 | 1 | Repo scaffold | Done | 2026-04-23 |
 | 2 | Config loader | Done | 2026-04-23 |
-| 3 | Logger | Not started | — |
+| 3 | Logger | Done | 2026-04-23 |
 | 4 | Commit and version sources | Not started | — |
 | 5 | LLM provider and prompt template | Not started | — |
 | 6 | Output formatter | Not started | — |
@@ -155,6 +155,7 @@ If any of these are wrong, flag them before I start Task 1:
 - **Task 1 (2026-04-23):** `build_runner` was dropped from `dev_dependencies` per Task 0 review answer 1. The `LICENSE` file was already present at session start with the user's preferred copyright attribution (`coranglais`); left as-is rather than overwriting with the plan's placeholder. Dart stub files use `/// doc\nlibrary;` pattern so `dangling_library_doc_comments` (in `package:lints/core.yaml`) does not fire. Acceptance commands all pass: `dart pub get` resolves, `dart analyze` reports no issues, `dart format .` reports 0 changes, `dart run bin/shipnotes.dart` prints and exits 0.
 - **Plan amendment (2026-04-23, Task 2):** Per Task 0 review answer 2 (reconfirmed in the Task 2 preflight note), IMPLEMENTATION_PLAN.md Task 2 now requires unknown keys at any nesting level to throw (not just top-level). Test minimum bumped from 6 to 7 to cover a nested unknown key case (`app.foo: bar`). `ConfigException.path` tracks the YAML path of the offending key so error messages point at the right section.
 - **Task 2 (2026-04-23):** Implemented `lib/src/config.dart` with typed classes for every section, defaults applied at load time, and strict unknown-key enforcement at every nesting level via an internal `_Section` helper. 7/7 tests pass. The upload V2 placeholder fields in `example/shipnotes.yaml` are commented out so strict validation does not fire on them in the smoke test.
+- **Task 3 (2026-04-23):** Implemented `lib/src/logger.dart` with `LogLevel` enum and `Logger` class. TTY detection: colors enabled only when no custom sink is passed AND `stdout.hasTerminal` — passing any custom sink disables colors (the unified rule satisfies both the DESIGN requirement and the test that injects a non-TTY sink). `warn`/`error`/`failure` go to stderr; `debug`/`info`/`step`/`success` go to stdout. `step`/`success`/`failure` are semantic outputs and ignore level filtering. Redaction uses case-insensitive regex `/key|secret|token|password/`. Added an optional `errorSink` constructor parameter (additive, non-breaking) to keep the class testable for warn/error later; the spec's signature only listed `sink`. 6/6 tests pass (min was 4).
 
 ## Follow-up work
 
