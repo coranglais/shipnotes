@@ -1,0 +1,50 @@
+# Dart / Flutter
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+
+# Note: pubspec.lock IS committed for this project (CLI executable, not library).
+# See DESIGN.md and Task 0 review for rationale.
+
+# Environment and secrets
+.env
+.env.local
+*.pem
+*.key
+
+# shipnotes' own state (in case the tool is ever run against this repo)
+.shipnotes/
+
+# Editors and IDEs
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+*.swp
+*.swo
+*~
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Linux
+.fuse_hidden*
+.directory
+.Trash-*
+
+# Coverage
+coverage/
+lcov.info
+
+# Logs
+*.log

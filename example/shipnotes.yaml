@@ -1,0 +1,48 @@
+# Example shipnotes config for the Cuando app.
+# Drop a file like this at the root of the target project.
+
+app:
+  name: Cuando
+  description: A multi-item event logger for tracking when things happen.
+  audience: end users (mostly non-technical), friendly tone
+
+version_source:
+  type: pubspec
+  path: pubspec.yaml
+
+commit_source:
+  type: git
+  skip_prefixes: [chore, refactor, test, docs, ci, build]
+  include_body: false
+
+output:
+  formatter: play_store
+  max_chars_per_locale: 500
+  directory: release_notes/v{version}/
+  filename_pattern: "{locale}.txt"
+  locales: [en, es, fr, ca, ru, cs]
+
+llm:
+  provider: anthropic
+  model: claude-opus-4-7
+  max_tokens: 2000
+
+pipeline:
+  require_clean_git: true
+  require_main_branch: true
+  run_dart_analyze: true
+  run_dart_format_check: true
+  run_tests: true
+  run_arb_consistency_check: true
+  arb_directory: lib/l10n/
+  arb_template: app_en.arb
+
+  build_command: flutter build appbundle --release
+  build_output: build/app/outputs/bundle/release/app-release.aab
+
+  upload:
+    enabled: false
+    # Future fields (V2):
+    # service_account_key: ~/.config/play-service-account.json
+    # package_name: com.cuandoapp.cuando
+    # track: internal

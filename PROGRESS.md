@@ -4,16 +4,16 @@ This is the living status document for shipnotes. Claude Code updates it after e
 
 ## Current status
 
-**Phase:** Task 0 complete; plan amendment applied; Task 1 in progress.
+**Phase:** Scaffold complete. Ready to start Task 2 (config loader).
 
-**Next task:** Task 1 — Repo scaffold.
+**Next task:** Task 2 — Config loader.
 
 ## Task status
 
 | # | Task | Status | Completed |
 |---|---|---|---|
 | 0 | Plan review | Done | 2026-04-18 |
-| 1 | Repo scaffold | Not started | — |
+| 1 | Repo scaffold | Done | 2026-04-23 |
 | 2 | Config loader | Not started | — |
 | 3 | Logger | Not started | — |
 | 4 | Commit and version sources | Not started | — |
@@ -144,6 +144,7 @@ If any of these are wrong, flag them before I start Task 1:
 ## Notes and deviations
 
 - **Plan amendment (2026-04-23):** Per Task 0 review answer 5, IMPLEMENTATION_PLAN.md Task 8 has been updated to include the `.shipnotes/` gitignore soft check in PreflightStep's check list, and the test minimum for `test/steps/preflight_test.dart` was raised from 6 to 8 to cover the prompt-add, prompt-decline, and skip-confirmation branches. DESIGN.md §State was the authoritative source for this behavior.
+- **Task 1 (2026-04-23):** `build_runner` was dropped from `dev_dependencies` per Task 0 review answer 1. The `LICENSE` file was already present at session start with the user's preferred copyright attribution (`coranglais`); left as-is rather than overwriting with the plan's placeholder. Dart stub files use `/// doc\nlibrary;` pattern so `dangling_library_doc_comments` (in `package:lints/core.yaml`) does not fire. Acceptance commands all pass: `dart pub get` resolves, `dart analyze` reports no issues, `dart format .` reports 0 changes, `dart run bin/shipnotes.dart` prints and exits 0.
 
 ## Follow-up work
 

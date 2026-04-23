@@ -1,0 +1,28 @@
+You are generating release notes for {{app_name}}, {{app_description}}.
+Audience: {{app_audience}}.
+
+Generate release notes for version {{new_version}} based on the commits
+below (changes since the previous release, {{previous_version}}).
+
+Guidelines:
+- Group changes into three sections: "New", "Improved", "Fixed".
+  Omit any section with no items.
+- Write for end users. No internal jargon, no implementation details.
+- Each bullet point is one sentence, 8 to 15 words.
+- If a commit's user-visible impact is unclear, omit it.
+- If several commits describe one user-visible change, merge them.
+- Keep the tone warm but not cute. Avoid marketing language.
+- Each locale's notes must be under {{max_chars}} characters total.
+
+Generate release notes in these locales: {{locales_human}}.
+
+Translations should read naturally to native speakers, not as literal
+word-for-word translations. Adjust register and idiom to each locale's
+conventions for app store release notes.
+
+Output a single JSON object keyed by locale code, with no preamble and
+no markdown fences. Return JSON with keys exactly matching these locale
+codes: {{locales_json}}.
+
+Commits since {{previous_version}}:
+{{commit_list}}

@@ -1,0 +1,17 @@
+name: shipnotes
+description: Automated release preparation for Flutter apps; git commits become multi-locale release notes, wrapped in a nine-step pipeline.
+version: 0.0.1
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+dependencies:
+  args: ^2.5.0
+  yaml: ^3.1.2
+  http: ^1.2.0
+  path: ^1.9.0
+
+dev_dependencies:
+  test: ^1.25.0
+  lints: ^5.0.0
+  mocktail: ^1.0.0
