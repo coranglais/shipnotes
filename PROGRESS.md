@@ -4,9 +4,9 @@ This is the living status document for shipnotes. Claude Code updates it after e
 
 ## Current status
 
-**Phase:** LLM provider done. Ready for Task 6 (output formatter).
+**Phase:** Output formatter done. Ready for Task 7 (pipeline orchestrator + step base + state).
 
-**Next task:** Task 6 — Output formatter.
+**Next task:** Task 7 — Pipeline orchestrator, step base, state persistence.
 
 ## Task status
 
@@ -18,7 +18,7 @@ This is the living status document for shipnotes. Claude Code updates it after e
 | 3 | Logger | Done | 2026-04-23 |
 | 4 | Commit and version sources | Done | 2026-04-23 |
 | 5 | LLM provider and prompt template | Done | 2026-04-23 |
-| 6 | Output formatter | Not started | — |
+| 6 | Output formatter | Done | 2026-04-23 |
 | 7 | Pipeline, step base, state | Not started | — |
 | 8 | Steps 1-3 (preflight, version, commits) | Not started | — |
 | 9 | Steps 4-5 (generate notes, review) | Not started | — |
@@ -159,6 +159,7 @@ If any of these are wrong, flag them before I start Task 1:
 - **Plan amendment (2026-04-23, Task 4):** Per Task 0 review answer 3, IMPLEMENTATION_PLAN.md Task 4's PubspecVersionSource requirement clarified: output preserves input shape — build number incremented by 1 if present, absent if input has none. The original "always incremented by 1 in any bump" wording was ambiguous for the no-build case.
 - **Task 4 (2026-04-23):** Implemented the four source files. **Deviation from the literal plan spec:** the plan specified a null-byte (`\x00`) field separator for `git log --format=...`. This truncates the `--format` arg on Windows (and also on POSIX in theory — argv strings are NUL-terminated). Switched to `\x1f` (ASCII Unit Separator) for fields and kept `\x1e` (Record Separator) for records; both are control characters that don't appear in real commit messages. `Commit.type` regex handles `type:`, `type(scope):`, `type!:`, `type(scope)!:` (conventional-commits with breaking-change marker). `PubspecVersionSource` uses two regexes: `_versionLinePattern` for finding/replacing the version line in pubspec content (preserves surrounding content and line endings via a trailing whitespace capture), and `_semverPattern` for parsing a standalone version string in `bumpVersion`. Tests: 7 git_commit_source (min 5), 6 pubspec_version_source (min 5); all 26 tests in the suite pass.
 - **Task 5 (2026-04-23):** Implemented the three LLM files. `PromptTemplate` uses a single regex for `{{name}}` placeholders; `render()` collects all missing variables and throws once with an alphabetized list (more useful than failing on the first one). `loadFromAsset` uses `Isolate.resolvePackageUri` with a `package:shipnotes/...` URI — paths must start with `lib/` (the method strips that prefix and re-prepends the `package:` form). **AnthropicProvider design decision:** added an optional `environment` constructor parameter to make the env-var path testable without mutating `Platform.environment` (which is read-only in Dart). The plan said "API key from ANTHROPIC_API_KEY — throw a clear error if unset"; the additional parameter is testability-additive and doesn't change the default behavior. The "throws before any HTTP call" requirement is satisfied by resolving the key in the constructor initializer list, before any `complete()` call can happen. Tests: 9 prompt_template (min 5), 6 anthropic_provider (min 4). All 41 tests in the suite pass.
+- **Task 6 (2026-04-23):** Implemented `lib/src/formatters/output_formatter.dart` (interface) and `lib/src/formatters/play_store_formatter.dart`. `PlayStoreFormatter` takes an optional `baseDirectory` constructor parameter (defaults to `Directory.current.path`) so tests write into a temp directory instead of the cwd. Character-budget validation runs before any file I/O, so an over-limit locale aborts the whole write — no partial outputs. Directory creation uses `Directory.create(recursive: true)` which is idempotent. Tests: 5 tests (min 5) cover content round-trip, `{version}` and `{locale}` interpolation, over-limit diagnostic + no partial writes, returned file list, deep-directory creation. All 46 tests in the suite pass.
 
 ## Follow-up work
 
