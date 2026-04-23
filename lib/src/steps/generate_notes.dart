@@ -1,4 +1,213 @@
-/// Step 4 — generate notes: renders the release-notes prompt, calls
-/// the LLM, parses locale-keyed JSON, hands the map to the
-/// `OutputFormatter`.
-library;
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../formatters/output_formatter.dart';
+import '../formatters/play_store_formatter.dart';
+import '../llm/anthropic_provider.dart';
+import '../llm/llm_provider.dart';
+import '../llm/prompt_template.dart';
+import 'step.dart';
+
+/// Step 4 — renders the release-notes prompt, calls the LLM, parses
+/// the locale-keyed JSON response, writes one file per locale via the
+/// [OutputFormatter].
+class GenerateNotesStep implements Step {
+  /// Path to the prompt asset within the shipnotes package.
+  static const promptAssetPath = 'lib/src/llm/prompts/release_notes.prompt';
+
+  /// Map of ISO locale codes to their human-readable language names.
+  /// Lives at the top of this file per the plan. Unknown codes in a
+  /// user's config are rejected with a clear message (see [_buildValues]).
+  static const localeNames = <String, String>{
+    'en': 'English',
+    'es': 'Spanish',
+    'fr': 'French',
+    'ca': 'Catalan',
+    'ru': 'Russian',
+    'cs': 'Czech',
+  };
+
+  final LLMProvider? _explicitProvider;
+  final OutputFormatter? _explicitFormatter;
+  final PromptTemplate? _explicitTemplate;
+
+  GenerateNotesStep({
+    LLMProvider? llmProvider,
+    OutputFormatter? outputFormatter,
+    PromptTemplate? promptTemplate,
+  })  : _explicitProvider = llmProvider,
+        _explicitFormatter = outputFormatter,
+        _explicitTemplate = promptTemplate;
+
+  @override
+  String get name => 'generate_notes';
+
+  @override
+  int get number => 4;
+
+  @override
+  Map<String, Object?> inputsFor(StepContext context) {
+    final versionOut = context.previousOutputs['version_bump'];
+    final commitsOut = context.previousOutputs['collect_commits'];
+    final shas = ((commitsOut?['commits'] as List?) ?? const [])
+        .map((c) => (c as Map)['sha'])
+        .toList();
+    return {
+      'new_version': versionOut?['new_version'],
+      'commit_shas': shas,
+      'locales': List<String>.from(context.config.output.locales)..sort(),
+      'model': context.config.llm.model,
+      'max_tokens': context.config.llm.maxTokens,
+      'max_chars_per_locale': context.config.output.maxCharsPerLocale,
+      'app_name': context.config.app.name,
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> run(StepContext context) async {
+    final versionOut = context.previousOutputs['version_bump'];
+    if (versionOut == null) {
+      throw StateError(
+        'generate_notes requires version_bump outputs — run steps in order.',
+      );
+    }
+    final commitsOut = context.previousOutputs['collect_commits'];
+    if (commitsOut == null) {
+      throw StateError(
+        'generate_notes requires collect_commits outputs — run steps in order.',
+      );
+    }
+    final commits = ((commitsOut['commits'] as List?) ?? const []).cast<Map>();
+
+    final template = _explicitTemplate ??
+        await PromptTemplate.loadFromAsset(promptAssetPath);
+    final values = _buildValues(context, versionOut, commits);
+    final prompt = template.render(values);
+
+    final provider = _explicitProvider ?? _defaultProvider(context);
+    final response = await provider.complete(
+      prompt: prompt,
+      maxTokens: context.config.llm.maxTokens,
+      model: context.config.llm.model,
+    );
+
+    final localeToNotes = _parseJsonResponse(response);
+
+    final formatter = _explicitFormatter ?? _defaultFormatter(context);
+    final newVersion = versionOut['new_version'] as String;
+    final files = await formatter.write(
+      localeToNotes: localeToNotes,
+      version: newVersion,
+      config: context.config.output,
+    );
+
+    return {
+      'files_written': files.map((f) => f.path).toList(),
+      'locale_count': localeToNotes.length,
+    };
+  }
+
+  Map<String, String> _buildValues(
+    StepContext context,
+    Map<String, dynamic> versionOut,
+    List<Map> commits,
+  ) {
+    final locales = context.config.output.locales;
+    final unknown = locales.where((l) => !localeNames.containsKey(l)).toList();
+    if (unknown.isNotEmpty) {
+      throw StateError(
+        'Unknown locale code(s): ${unknown.join(", ")}. '
+        'Add them to GenerateNotesStep.localeNames in generate_notes.dart.',
+      );
+    }
+    final localesHuman = locales.map((l) => localeNames[l]!).join(', ');
+    final localesJson = jsonEncode(locales);
+
+    final commitList = commits.map((c) {
+      final type = c['type'] as String?;
+      final subject = c['subject'] as String;
+      return type == null ? '- $subject' : '- $type: $subject';
+    }).join('\n');
+
+    return {
+      'app_name': context.config.app.name,
+      'app_description': context.config.app.description,
+      'app_audience': context.config.app.audience,
+      'new_version': versionOut['new_version'] as String,
+      'previous_version': versionOut['previous_version'] as String,
+      'max_chars': '${context.config.output.maxCharsPerLocale}',
+      'locales_human': localesHuman,
+      'locales_json': localesJson,
+      'commit_list': commitList,
+    };
+  }
+
+  /// Parses the LLM response as a `{locale: notes}` JSON object.
+  /// Strips leading/trailing whitespace and any markdown fences
+  /// defensively — LLMs sometimes wrap JSON in ```json``` even when
+  /// told not to.
+  static Map<String, String> _parseJsonResponse(String response) {
+    var cleaned = response.trim();
+    final fence = RegExp(
+      r'^```(?:json)?\s*\n?(.*?)\n?\s*```$',
+      dotAll: true,
+    );
+    final match = fence.firstMatch(cleaned);
+    if (match != null) {
+      cleaned = match.group(1)!.trim();
+    }
+
+    Object? decoded;
+    try {
+      decoded = jsonDecode(cleaned);
+    } catch (e) {
+      throw StateError(
+        'Failed to parse LLM response as JSON: $e\n'
+        'Raw response:\n$response',
+      );
+    }
+    if (decoded is! Map) {
+      throw StateError(
+        'LLM response is not a JSON object (got ${decoded.runtimeType}).\n'
+        'Raw response:\n$response',
+      );
+    }
+    final result = <String, String>{};
+    for (final entry in decoded.entries) {
+      final value = entry.value;
+      if (value is! String) {
+        throw StateError(
+          'LLM response value for "${entry.key}" is not a string '
+          '(got ${value.runtimeType}).\nRaw response:\n$response',
+        );
+      }
+      result[entry.key.toString()] = value;
+    }
+    return result;
+  }
+
+  LLMProvider _defaultProvider(StepContext context) {
+    switch (context.config.llm.provider) {
+      case 'anthropic':
+        return AnthropicProvider(client: http.Client());
+      default:
+        throw UnsupportedError(
+          'Unknown LLM provider: ${context.config.llm.provider}. '
+          'V1 supports: anthropic.',
+        );
+    }
+  }
+
+  OutputFormatter _defaultFormatter(StepContext context) {
+    switch (context.config.output.formatter) {
+      case 'play_store':
+        return PlayStoreFormatter(baseDirectory: context.workingDirectory);
+      default:
+        throw UnsupportedError(
+          'Unknown output formatter: ${context.config.output.formatter}. '
+          'V1 supports: play_store.',
+        );
+    }
+  }
+}
