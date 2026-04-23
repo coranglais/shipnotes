@@ -1,5 +1,140 @@
 import 'dart:io';
 
-void main(List<String> args) {
-  stdout.writeln('shipnotes v0.0.1 — not yet implemented');
+import 'package:args/args.dart';
+import 'package:shipnotes/shipnotes.dart';
+import 'package:shipnotes/src/steps/build.dart';
+import 'package:shipnotes/src/steps/collect_commits.dart';
+import 'package:shipnotes/src/steps/commit_and_tag.dart';
+import 'package:shipnotes/src/steps/generate_notes.dart';
+import 'package:shipnotes/src/steps/human_review.dart';
+import 'package:shipnotes/src/steps/preflight.dart';
+import 'package:shipnotes/src/steps/step.dart';
+import 'package:shipnotes/src/steps/summarize.dart';
+import 'package:shipnotes/src/steps/upload.dart';
+import 'package:shipnotes/src/steps/version_bump.dart';
+
+const _versionBumpMap = <String, VersionBump>{
+  'patch': VersionBump.patch,
+  'minor': VersionBump.minor,
+  'major': VersionBump.major,
+};
+
+Future<void> main(List<String> argv) async {
+  final parser = ArgParser()
+    ..addOption(
+      'version-bump',
+      defaultsTo: 'patch',
+      allowed: _versionBumpMap.keys.toList(),
+      help: 'Which version component to bump.',
+    )
+    ..addFlag(
+      'force',
+      defaultsTo: false,
+      help: 'Clear all pipeline state before running.',
+    )
+    ..addOption(
+      'force-step',
+      help: 'Clear state from step N onward (1-9).',
+    )
+    ..addFlag(
+      'verbose',
+      defaultsTo: false,
+      help: 'Enable debug-level logging.',
+    )
+    ..addFlag(
+      'dry-run',
+      defaultsTo: false,
+      help: 'Skip side-effecting operations where possible.',
+    )
+    ..addFlag(
+      'skip-confirmation',
+      defaultsTo: false,
+      help: 'Skip the human review pause.',
+    )
+    ..addFlag(
+      'help',
+      abbr: 'h',
+      defaultsTo: false,
+      negatable: false,
+      help: 'Show this help and exit.',
+    );
+
+  ArgResults parsed;
+  try {
+    parsed = parser.parse(argv);
+  } on FormatException catch (e) {
+    stderr.writeln('Error: ${e.message}\n');
+    stderr.writeln('Usage: shipnotes [path/to/shipnotes.yaml] [options]\n');
+    stderr.writeln(parser.usage);
+    exit(1);
+  }
+
+  if (parsed['help'] as bool) {
+    stdout
+        .writeln('shipnotes — automated release preparation for Flutter apps');
+    stdout.writeln('');
+    stdout.writeln(
+      'Usage: shipnotes [path/to/shipnotes.yaml] [options]',
+    );
+    stdout.writeln('');
+    stdout.writeln(parser.usage);
+    exit(0);
+  }
+
+  final configPath =
+      parsed.rest.isNotEmpty ? parsed.rest.first : 'shipnotes.yaml';
+  final verbose = parsed['verbose'] as bool;
+  final logger = Logger(level: verbose ? LogLevel.debug : LogLevel.info);
+
+  int? forceFromStep;
+  final forceStepRaw = parsed['force-step'] as String?;
+  if (forceStepRaw != null) {
+    final parsedInt = int.tryParse(forceStepRaw);
+    if (parsedInt == null || parsedInt < 1 || parsedInt > 9) {
+      stderr.writeln('Error: --force-step must be an integer 1-9.');
+      exit(1);
+    }
+    forceFromStep = parsedInt;
+  }
+
+  final options = StepOptions(
+    versionBump: _versionBumpMap[parsed['version-bump'] as String]!,
+    force: parsed['force'] as bool,
+    forceFromStep: forceFromStep,
+    dryRun: parsed['dry-run'] as bool,
+    skipConfirmation: parsed['skip-confirmation'] as bool,
+  );
+
+  final configFile = File(configPath);
+  if (!configFile.existsSync()) {
+    logger.error('Config file not found: $configPath');
+    exit(1);
+  }
+  final workingDirectory = configFile.absolute.parent.path;
+
+  try {
+    final config = await ShipnotesConfig.load(configFile.absolute.path);
+    final steps = <Step>[
+      PreflightStep(),
+      VersionBumpStep(),
+      CollectCommitsStep(),
+      GenerateNotesStep(),
+      HumanReviewStep(),
+      CommitAndTagStep(),
+      BuildStep(),
+      UploadStep(),
+      SummarizeStep(),
+    ];
+    final pipeline = Pipeline(
+      steps,
+      config,
+      logger,
+      workingDirectory: workingDirectory,
+    );
+    await pipeline.run(options: options);
+    exit(0);
+  } catch (e) {
+    logger.error('$e');
+    exit(1);
+  }
 }
