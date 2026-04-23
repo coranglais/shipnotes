@@ -4,9 +4,9 @@ This is the living status document for shipnotes. Claude Code updates it after e
 
 ## Current status
 
-**Phase:** Pipeline orchestrator done. Ready for Task 8 (preflight, version bump, collect commits).
+**Phase:** Steps 1-3 done. Ready for Task 9 (generate notes + human review).
 
-**Next task:** Task 8 — Steps 1-3 (preflight, version bump, collect commits).
+**Next task:** Task 9 — Steps 4-5 (generate notes, human review).
 
 ## Task status
 
@@ -20,7 +20,7 @@ This is the living status document for shipnotes. Claude Code updates it after e
 | 5 | LLM provider and prompt template | Done | 2026-04-23 |
 | 6 | Output formatter | Done | 2026-04-23 |
 | 7 | Pipeline, step base, state | Done | 2026-04-23 |
-| 8 | Steps 1-3 (preflight, version, commits) | Not started | — |
+| 8 | Steps 1-3 (preflight, version, commits) | Done | 2026-04-23 |
 | 9 | Steps 4-5 (generate notes, review) | Not started | — |
 | 10 | Steps 6-9 (tag, build, upload stub, summary) | Not started | — |
 | 11 | CLI entry + integration test | Not started | — |
@@ -161,6 +161,7 @@ If any of these are wrong, flag them before I start Task 1:
 - **Task 5 (2026-04-23):** Implemented the three LLM files. `PromptTemplate` uses a single regex for `{{name}}` placeholders; `render()` collects all missing variables and throws once with an alphabetized list (more useful than failing on the first one). `loadFromAsset` uses `Isolate.resolvePackageUri` with a `package:shipnotes/...` URI — paths must start with `lib/` (the method strips that prefix and re-prepends the `package:` form). **AnthropicProvider design decision:** added an optional `environment` constructor parameter to make the env-var path testable without mutating `Platform.environment` (which is read-only in Dart). The plan said "API key from ANTHROPIC_API_KEY — throw a clear error if unset"; the additional parameter is testability-additive and doesn't change the default behavior. The "throws before any HTTP call" requirement is satisfied by resolving the key in the constructor initializer list, before any `complete()` call can happen. Tests: 9 prompt_template (min 5), 6 anthropic_provider (min 4). All 41 tests in the suite pass.
 - **Task 6 (2026-04-23):** Implemented `lib/src/formatters/output_formatter.dart` (interface) and `lib/src/formatters/play_store_formatter.dart`. `PlayStoreFormatter` takes an optional `baseDirectory` constructor parameter (defaults to `Directory.current.path`) so tests write into a temp directory instead of the cwd. Character-budget validation runs before any file I/O, so an over-limit locale aborts the whole write — no partial outputs. Directory creation uses `Directory.create(recursive: true)` which is idempotent. Tests: 5 tests (min 5) cover content round-trip, `{version}` and `{locale}` interpolation, over-limit diagnostic + no partial writes, returned file list, deep-directory creation. All 46 tests in the suite pass.
 - **Task 7 (2026-04-23):** Implemented `step.dart`, `state.dart`, `pipeline.dart`. **Design decisions beyond the plan's literal contract (all additive, noted here to track):** (1) `StepContext` gained a `workingDirectory` field — steps need to know where the target repo lives to run git/dart subprocesses; (2) `Step` gained an `inputsFor(StepContext)` method (default: empty map) so each step declares the config/option values that affect its result, which is the natural way to implement the plan's "inputs_hash is a stable hash of config + CLI args that affect this step"; (3) `StepOptions` includes `versionBump` (`VersionBump` enum) and `forceFromStep` (`int?`) in addition to the plan's `force`/`dryRun`/`skipConfirmation` so every Task 11 CLI flag has a home; (4) `Pipeline` constructor takes a required `workingDirectory` named parameter for the same reason as (1); (5) `Pipeline.run` accepts an optional `StateStore` for test injection. **Hash algorithm:** no cryptographic dep added; `computeInputsHash` canonically-sorts map keys (recursively) and returns `jsonEncode` of the result. Equal inputs → equal strings; not compact but deterministic and dep-free. Tests: 9 state (min 4), 6 pipeline (min 5). All 61 tests in the suite pass.
+- **Task 8 (2026-04-23):** Implemented `preflight.dart`, `version_bump.dart`, `collect_commits.dart`. `VersionBumpStep` and `CollectCommitsStep` each accept an optional explicit source (for tests) and otherwise construct one from `config` + `workingDirectory` at run time via a small switch on `type`. `PreflightStep` injects three test seams: `runProcess` (for git/dart subprocess mocking), `environment` (for the env-var check), and `gitignorePrompt` (for the soft-check prompt). **Design decision on check ordering:** all hard checks run (they don't short-circuit on the first failure), then the step throws with a summary listing every failed check — more useful than fail-on-first because the user sees the full list of issues per run. The `.shipnotes/` gitignore soft check runs **last and only if all hard checks passed**; there's no point prompting the user when the release is about to abort anyway. Tests: 3 version_bump (min 3), 4 collect_commits (min 4), 9 preflight (min 8). All 77 tests in the suite pass.
 
 ## Follow-up work
 
