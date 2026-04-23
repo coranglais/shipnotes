@@ -324,9 +324,10 @@ Each nested config class has typed fields matching the YAML structure. No `Map<S
 
 - Use `package:yaml` to parse.
 - Apply defaults at load time. Document every default in doc comments on the field.
-- Unknown top-level keys throw `ConfigException`.
+- **Unknown keys at any nesting level** throw `ConfigException` (amended from "top-level" per Task 0 review answer 2 — strict validation everywhere).
 - Required fields missing throws `ConfigException` with a message naming the missing field.
 - Invalid enumerated values (e.g., `output.formatter: "foo"`) throw `ConfigException` listing valid options.
+- `ConfigException`'s `path` field tracks the YAML path of the offending key (e.g., `"app"`, `"pipeline.upload"`) so error messages point at the right place.
 - Strip `.env` handling from this task — that's environment, not config.
 
 **Defaults worth documenting:**
@@ -344,14 +345,15 @@ Each nested config class has typed fields matching the YAML structure. No `Map<S
 - `commit_source.include_body`: false
 - `pipeline.upload.enabled`: false
 
-**Tests required** (minimum 6 — `test/config_test.dart`):
+**Tests required** (minimum 7 — `test/config_test.dart`):
 
 1. Valid config loads with all fields populated.
 2. Minimal config loads with defaults applied.
 3. Required field missing throws with clear message.
 4. Unknown top-level key throws.
-5. Invalid formatter type throws with message listing valid options.
-6. `example/shipnotes.yaml` loads successfully (smoke test).
+5. Unknown nested key throws (e.g., `app.foo: bar`) — added per Task 0 review answer 2.
+6. Invalid formatter type throws with message listing valid options.
+7. `example/shipnotes.yaml` loads successfully (smoke test).
 
 **Commit message:** `Task 2: config loader`
 

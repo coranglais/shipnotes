@@ -4,9 +4,9 @@ This is the living status document for shipnotes. Claude Code updates it after e
 
 ## Current status
 
-**Phase:** Scaffold complete. Ready to start Task 2 (config loader).
+**Phase:** Config loader done. Ready for Task 3 (logger).
 
-**Next task:** Task 2 — Config loader.
+**Next task:** Task 3 — Logger.
 
 ## Task status
 
@@ -14,7 +14,7 @@ This is the living status document for shipnotes. Claude Code updates it after e
 |---|---|---|---|
 | 0 | Plan review | Done | 2026-04-18 |
 | 1 | Repo scaffold | Done | 2026-04-23 |
-| 2 | Config loader | Not started | — |
+| 2 | Config loader | Done | 2026-04-23 |
 | 3 | Logger | Not started | — |
 | 4 | Commit and version sources | Not started | — |
 | 5 | LLM provider and prompt template | Not started | — |
@@ -69,6 +69,14 @@ All seven questions are answered below. Proceed with Task 1 after reading.
    `touch build/app/outputs/bundle/release/app-release.aab` (with 
    appropriate mkdir -p). Keeps Pipeline's public surface unchanged, 
    uses the real config path. Correct instinct.
+
+
+## Task 2 preflight
+
+Confirming Task 0 answer #2: yes, throw on unknown keys at every nesting 
+level, not just top-level. Add a test case covering a nested unknown 
+key. This is a plan amendment — Task 2's spec in IMPLEMENTATION_PLAN.md 
+should be read as "unknown keys at any level throw."
 
 ### On the design decisions section
 
@@ -145,6 +153,8 @@ If any of these are wrong, flag them before I start Task 1:
 
 - **Plan amendment (2026-04-23):** Per Task 0 review answer 5, IMPLEMENTATION_PLAN.md Task 8 has been updated to include the `.shipnotes/` gitignore soft check in PreflightStep's check list, and the test minimum for `test/steps/preflight_test.dart` was raised from 6 to 8 to cover the prompt-add, prompt-decline, and skip-confirmation branches. DESIGN.md §State was the authoritative source for this behavior.
 - **Task 1 (2026-04-23):** `build_runner` was dropped from `dev_dependencies` per Task 0 review answer 1. The `LICENSE` file was already present at session start with the user's preferred copyright attribution (`coranglais`); left as-is rather than overwriting with the plan's placeholder. Dart stub files use `/// doc\nlibrary;` pattern so `dangling_library_doc_comments` (in `package:lints/core.yaml`) does not fire. Acceptance commands all pass: `dart pub get` resolves, `dart analyze` reports no issues, `dart format .` reports 0 changes, `dart run bin/shipnotes.dart` prints and exits 0.
+- **Plan amendment (2026-04-23, Task 2):** Per Task 0 review answer 2 (reconfirmed in the Task 2 preflight note), IMPLEMENTATION_PLAN.md Task 2 now requires unknown keys at any nesting level to throw (not just top-level). Test minimum bumped from 6 to 7 to cover a nested unknown key case (`app.foo: bar`). `ConfigException.path` tracks the YAML path of the offending key so error messages point at the right section.
+- **Task 2 (2026-04-23):** Implemented `lib/src/config.dart` with typed classes for every section, defaults applied at load time, and strict unknown-key enforcement at every nesting level via an internal `_Section` helper. 7/7 tests pass. The upload V2 placeholder fields in `example/shipnotes.yaml` are commented out so strict validation does not fire on them in the smoke test.
 
 ## Follow-up work
 
