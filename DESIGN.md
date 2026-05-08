@@ -30,7 +30,7 @@ Worth stating explicitly so future contributors don't expand scope accidentally:
 
 **Resumable by default.** Each pipeline step persists its output. Re-running after a failure picks up from the first incomplete step. Explicit `--force` re-runs from scratch.
 
-**Secret-safe.** `ANTHROPIC_API_KEY` is read from environment only. Never logged, never written to disk, never committed. The logger redacts any field whose key matches `/key|secret|token|password/i`.
+**Secret-safe.** `SHIPNOTES_ANTHROPIC_KEY` is read from environment only. Never logged, never written to disk, never committed. The logger redacts any field whose key matches `/key|secret|token|password/i`. The variable is tool-scoped (not the generic `ANTHROPIC_API_KEY`) so users can provision a dedicated, rotatable key per tool.
 
 **Human-in-the-loop at the right moment.** The pipeline pauses exactly once — after release notes are generated, before anything is committed or built. The human reviews, optionally edits the note files, then confirms. Every other step is either a deterministic check (no human input needed) or a mechanical action (trusted because the preceding review confirmed intent).
 

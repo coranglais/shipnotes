@@ -12,6 +12,25 @@ shipnotes runs a nine-step release pipeline against a Flutter project: preflight
 
 Indie Flutter developers who ship to the Play Store lose hours per release to the same repetitive dance: version bumping, tagging, writing release notes in several languages, uploading an AAB. shipnotes exists to make that dance a single command. It was built for the Cuando app first, with a generic extension path planned once V1 has seen real-world use.
 
+## Configuration
+
+shipnotes reads its Anthropic API key from the `SHIPNOTES_ANTHROPIC_KEY` environment variable. Set it before invoking the CLI:
+
+```sh
+# Windows (cmd)
+set SHIPNOTES_ANTHROPIC_KEY=sk-ant-...
+
+# Windows (PowerShell)
+$env:SHIPNOTES_ANTHROPIC_KEY = "sk-ant-..."
+
+# macOS / Linux
+export SHIPNOTES_ANTHROPIC_KEY=sk-ant-...
+```
+
+Provision the key at <https://console.anthropic.com/settings/keys>.
+
+Use a key dedicated to shipnotes rather than reusing one master key across multiple tools. Per-tool keys make it easy to rotate, revoke, or audit usage for one tool without disrupting others, and they avoid silent collision with any other tool that reads the conventional `ANTHROPIC_API_KEY` name.
+
 ## Design
 
 See [DESIGN.md](DESIGN.md) for architecture, non-goals, and the extension-seam design.

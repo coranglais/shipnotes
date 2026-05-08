@@ -147,9 +147,9 @@ lcov.info
 
 ```
 # Copy to .env and fill in your actual key.
-# shipnotes reads ANTHROPIC_API_KEY from the environment; .env is loaded
+# shipnotes reads SHIPNOTES_ANTHROPIC_KEY from the environment; .env is loaded
 # automatically if present in the current working directory.
-ANTHROPIC_API_KEY=your_key_here
+SHIPNOTES_ANTHROPIC_KEY=your_key_here
 ```
 
 ### Directory structure to create
@@ -529,7 +529,7 @@ abstract class LLMProvider {
 - Request body: `{"model": ..., "max_tokens": ..., "messages": [{"role": "user", "content": prompt}]}`.
 - Response: extract `content[0].text`. If response structure unexpected, throw with the raw body included in the error message.
 - Constructor takes an `http.Client` so tests can inject a mock.
-- API key from `ANTHROPIC_API_KEY` env var — throw a clear error if unset.
+- API key from `SHIPNOTES_ANTHROPIC_KEY` env var — throw a clear error if unset. (Tool-scoped name; do not read the generic `ANTHROPIC_API_KEY`, which other tools may also consume.)
 - No retry logic in V1. Fail fast; the pipeline's resumability handles re-runs.
 
 **Tests required:**
@@ -665,7 +665,7 @@ class Pipeline {
   - `run_dart_format_check`: `dart format --set-exit-if-changed .` must exit 0.
   - `run_tests`: `dart test` must exit 0 (or `flutter test` if `pubspec.yaml` has `flutter:` key — detect and choose).
   - `run_arb_consistency_check`: if `arb_directory` is set, check that every key in `arb_template` exists in every other `.arb` file in that directory and that placeholders match. Skip silently if `arb_directory` unset.
-  - Env check: `ANTHROPIC_API_KEY` must be set.
+  - Env check: `SHIPNOTES_ANTHROPIC_KEY` must be set.
   - `.shipnotes/` gitignore check (soft): if the target repo's `.gitignore` does not contain a `.shipnotes/` entry, prompt interactively `"Add .shipnotes/ to .gitignore? [Y/n]"` and append on yes. Skipped under `--skip-confirmation`. If the user declines, log a warning and continue — this check does **not** fail preflight. Runs regardless of config flags. The "once per repo" contract is implemented by checking for the `.shipnotes/` entry before prompting. (DESIGN.md §State is authoritative on this behavior; added here per Task 0 review.)
 - Each check logs its name and pass/fail status via `logger.success`/`logger.failure`.
 - On overall failure, throws with a summary of which check(s) failed.

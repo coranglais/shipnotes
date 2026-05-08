@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../llm/anthropic_provider.dart' show missingKeyMessage;
 import 'step.dart';
 
 /// Signature for a subprocess runner. Matches [Process.run]'s essentials
@@ -117,7 +118,7 @@ class PreflightStep implements Step {
       'ARB consistency',
       () => _checkArbConsistency(context),
     );
-    await gated(true, 'ANTHROPIC_API_KEY set', () => _checkEnv());
+    await gated(true, 'SHIPNOTES_ANTHROPIC_KEY set', () => _checkEnv());
 
     if (failures.isEmpty) {
       await _runGitignoreSoftCheck(context);
@@ -270,9 +271,12 @@ class PreflightStep implements Step {
   }
 
   Future<void> _checkEnv() async {
-    final key = _environment['ANTHROPIC_API_KEY'];
+    // Future: support reading from OS credential store (keyring_desktop)
+    //         and external credential helpers (e.g., `op read`, `pass`).
+    //         When added, prefer them over the env var.
+    final key = _environment['SHIPNOTES_ANTHROPIC_KEY'];
     if (key == null || key.isEmpty) {
-      throw _CheckFailed('ANTHROPIC_API_KEY is not set');
+      throw _CheckFailed(missingKeyMessage);
     }
   }
 

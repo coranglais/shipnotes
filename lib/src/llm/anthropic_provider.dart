@@ -19,7 +19,7 @@ class AnthropicProvider implements LLMProvider {
   /// Constructs an [AnthropicProvider].
   ///
   /// If [apiKey] is non-null it is used directly. Otherwise the
-  /// `ANTHROPIC_API_KEY` variable is read from [environment] (or
+  /// `SHIPNOTES_ANTHROPIC_KEY` variable is read from [environment] (or
   /// [Platform.environment] if [environment] is not provided). Throws
   /// [LLMProviderException] if no API key can be resolved — this
   /// happens at construction time, before any HTTP call.
@@ -31,12 +31,12 @@ class AnthropicProvider implements LLMProvider {
         _apiKey = _resolveApiKey(apiKey, environment ?? Platform.environment);
 
   static String _resolveApiKey(String? explicit, Map<String, String> env) {
-    final key = explicit ?? env['ANTHROPIC_API_KEY'];
+    // Future: support reading from OS credential store (keyring_desktop)
+    //         and external credential helpers (e.g., `op read`, `pass`).
+    //         When added, prefer them over the env var.
+    final key = explicit ?? env['SHIPNOTES_ANTHROPIC_KEY'];
     if (key == null || key.isEmpty) {
-      throw LLMProviderException(
-        'ANTHROPIC_API_KEY is not set. Set the environment variable '
-        'or pass apiKey explicitly to AnthropicProvider.',
-      );
+      throw LLMProviderException(missingKeyMessage);
     }
     return key;
   }
@@ -103,3 +103,17 @@ class LLMProviderException implements Exception {
   @override
   String toString() => 'LLMProviderException: $message';
 }
+
+/// Guidance shown when `SHIPNOTES_ANTHROPIC_KEY` is not set. Shared
+/// between the provider's construction-time check and the preflight
+/// step's env check so both surfaces stay in sync.
+const String missingKeyMessage = '''
+SHIPNOTES_ANTHROPIC_KEY is not set.
+
+Set it in your environment:
+  Windows (cmd):  set SHIPNOTES_ANTHROPIC_KEY=sk-ant-...
+  Windows (PS):   \$env:SHIPNOTES_ANTHROPIC_KEY = "sk-ant-..."
+  macOS / Linux:  export SHIPNOTES_ANTHROPIC_KEY=sk-ant-...
+
+Get a key from https://console.anthropic.com/settings/keys
+Use a key dedicated to shipnotes — do not reuse keys across tools.''';

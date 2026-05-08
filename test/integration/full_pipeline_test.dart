@@ -232,7 +232,8 @@ pipeline:
       }
 
       final steps = <Step>[
-        PreflightStep(environment: const {'ANTHROPIC_API_KEY': 'fake-key'}),
+        PreflightStep(
+            environment: const {'SHIPNOTES_ANTHROPIC_KEY': 'fake-key'}),
         VersionBumpStep(),
         CollectCommitsStep(),
         GenerateNotesStep(llmProvider: _MockLLMProvider(llmResponse)),

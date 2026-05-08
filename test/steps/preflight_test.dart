@@ -152,7 +152,7 @@ void main() {
     test('clean repo with all checks passing succeeds', () async {
       final step = PreflightStep(
         runProcess: allPassing(),
-        environment: const {'ANTHROPIC_API_KEY': 'x'},
+        environment: const {'SHIPNOTES_ANTHROPIC_KEY': 'x'},
       );
       final ctx = _ctx(config: _config(), workingDirectory: tempDir.path);
       final out = await step.run(ctx);
@@ -168,7 +168,7 @@ void main() {
           'dart format --set-exit-if-changed .': ok(),
           'dart test': ok(),
         }),
-        environment: const {'ANTHROPIC_API_KEY': 'x'},
+        environment: const {'SHIPNOTES_ANTHROPIC_KEY': 'x'},
       );
       final ctx = _ctx(config: _config(), workingDirectory: tempDir.path);
       await expectLater(
@@ -192,7 +192,7 @@ void main() {
           'dart format --set-exit-if-changed .': ok(),
           'dart test': ok(),
         }),
-        environment: const {'ANTHROPIC_API_KEY': 'x'},
+        environment: const {'SHIPNOTES_ANTHROPIC_KEY': 'x'},
       );
       final ctx = _ctx(config: _config(), workingDirectory: tempDir.path);
       await expectLater(
@@ -216,7 +216,7 @@ void main() {
           'dart format --set-exit-if-changed .': ok(),
           'dart test': ok(),
         }),
-        environment: const {'ANTHROPIC_API_KEY': 'x'},
+        environment: const {'SHIPNOTES_ANTHROPIC_KEY': 'x'},
       );
       final ctx = _ctx(config: _config(), workingDirectory: tempDir.path);
       await expectLater(
@@ -231,7 +231,7 @@ void main() {
       );
     });
 
-    test('missing ANTHROPIC_API_KEY fails', () async {
+    test('missing SHIPNOTES_ANTHROPIC_KEY fails', () async {
       final step = PreflightStep(
         runProcess: allPassing(),
         environment: const {},
@@ -243,7 +243,7 @@ void main() {
           isA<PreflightException>().having(
             (e) => e.message,
             'message',
-            contains('ANTHROPIC_API_KEY'),
+            contains('SHIPNOTES_ANTHROPIC_KEY'),
           ),
         ),
       );
@@ -270,7 +270,7 @@ void main() {
 
       final step = PreflightStep(
         runProcess: allPassing(),
-        environment: const {'ANTHROPIC_API_KEY': 'x'},
+        environment: const {'SHIPNOTES_ANTHROPIC_KEY': 'x'},
       );
       final ctx = _ctx(
         config: _config(
@@ -298,7 +298,7 @@ void main() {
       await gitignore.writeAsString('# existing rules\nbuild/\n');
       final step = PreflightStep(
         runProcess: allPassing(),
-        environment: const {'ANTHROPIC_API_KEY': 'x'},
+        environment: const {'SHIPNOTES_ANTHROPIC_KEY': 'x'},
         gitignorePrompt: (_) async => true,
       );
       final ctx = _ctx(
@@ -319,7 +319,7 @@ void main() {
         await gitignore.writeAsString('build/\n');
         final step = PreflightStep(
           runProcess: allPassing(),
-          environment: const {'ANTHROPIC_API_KEY': 'x'},
+          environment: const {'SHIPNOTES_ANTHROPIC_KEY': 'x'},
           gitignorePrompt: (_) async => false,
         );
         final ctx = _ctx(
@@ -340,7 +340,7 @@ void main() {
       var promptCalled = false;
       final step = PreflightStep(
         runProcess: allPassing(),
-        environment: const {'ANTHROPIC_API_KEY': 'x'},
+        environment: const {'SHIPNOTES_ANTHROPIC_KEY': 'x'},
         gitignorePrompt: (_) async {
           promptCalled = true;
           return true;
