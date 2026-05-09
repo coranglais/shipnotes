@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../util/run_process.dart';
 import 'step.dart';
 
 /// Signature for the interactive prompt. Returns the user's line
@@ -113,7 +114,7 @@ class HumanReviewStep implements Step {
     if (_explicitEditor != null) {
       return _explicitEditor(editor, path);
     }
-    await Process.run(editor, [path]);
+    await runProcess(editor, [path]);
   }
 }
 

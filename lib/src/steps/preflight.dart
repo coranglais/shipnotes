@@ -4,15 +4,9 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../llm/anthropic_provider.dart' show missingKeyMessage;
+import '../util/run_process.dart' hide runProcess;
+import '../util/run_process.dart' as proc show runProcess;
 import 'step.dart';
-
-/// Signature for a subprocess runner. Matches [Process.run]'s essentials
-/// so tests can inject canned results.
-typedef ProcessRunner = Future<ProcessResult> Function(
-  String executable,
-  List<String> arguments, {
-  String? workingDirectory,
-});
 
 /// Signature for the interactive gitignore prompt. Tests inject a
 /// function that returns a canned yes/no.
@@ -33,20 +27,9 @@ class PreflightStep implements Step {
     ProcessRunner? runProcess,
     Map<String, String>? environment,
     GitignorePrompt? gitignorePrompt,
-  })  : _runProcess = runProcess ?? _defaultRunProcess,
+  })  : _runProcess = runProcess ?? proc.runProcess,
         _environment = environment ?? Platform.environment,
         _gitignorePrompt = gitignorePrompt;
-
-  static Future<ProcessResult> _defaultRunProcess(
-    String executable,
-    List<String> arguments, {
-    String? workingDirectory,
-  }) =>
-      Process.run(
-        executable,
-        arguments,
-        workingDirectory: workingDirectory,
-      );
 
   @override
   String get name => 'preflight';

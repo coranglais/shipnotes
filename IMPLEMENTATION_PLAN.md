@@ -439,7 +439,7 @@ class Commit {
 
 **GitCommitSource requirements:**
 
-- Shell out to `git` via `Process.run`. Do not pull in a git library.
+- Shell out to `git` via the shared `runProcess` helper in `lib/src/util/run_process.dart` (a thin wrapper over `Process.run` that sets `runInShell: Platform.isWindows`, so PATH-resolved executables like `flutter.bat` resolve correctly on Windows). Do not pull in a git library.
 - Use a format string with `%x00` (null byte) as field separator and a unique record separator to safely handle arbitrary commit subjects.
 - `commitsSince(null)` returns all commits (for first-release case).
 - `commitsSince("v1.0.0")` runs `git log v1.0.0..HEAD` with the format string.

@@ -1,11 +1,13 @@
 import 'dart:convert';
-import 'dart:io';
 
+import '../util/run_process.dart';
 import 'commit_source.dart';
 
 /// Git implementation of [CommitSource]. Shells out to `git` via
-/// [Process.run]. Uses ASCII control characters as field and record
-/// separators so arbitrary commit subjects round-trip safely.
+/// [runProcess] (the cross-platform `Process.run` wrapper that handles
+/// `runInShell` correctly on Windows). Uses ASCII control characters
+/// as field and record separators so arbitrary commit subjects
+/// round-trip safely.
 ///
 /// Note: the separators are `\x1f` (Unit Separator) and `\x1e` (Record
 /// Separator), not `\x00` — argv strings are NUL-terminated on every
@@ -24,7 +26,7 @@ class GitCommitSource implements CommitSource {
   Future<List<Commit>> commitsSince(String? ref) async {
     final format = '%H$_fieldSep%s$_fieldSep%b$_fieldSep%aI$_recordSep';
     final range = ref == null ? 'HEAD' : '$ref..HEAD';
-    final result = await Process.run(
+    final result = await runProcess(
       'git',
       ['log', range, '--format=$format'],
       workingDirectory: workingDirectory,
@@ -63,7 +65,7 @@ class GitCommitSource implements CommitSource {
   Future<String?> lastReleaseTag({
     String pattern = r'^v\d+\.\d+\.\d+$',
   }) async {
-    final result = await Process.run(
+    final result = await runProcess(
       'git',
       ['tag', '--list', '--sort=-version:refname'],
       workingDirectory: workingDirectory,

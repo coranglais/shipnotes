@@ -2,7 +2,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import 'preflight.dart' show ProcessRunner;
+import '../util/run_process.dart' hide runProcess;
+import '../util/run_process.dart' as proc show runProcess;
 import 'step.dart';
 
 /// Step 7 — runs `config.pipeline.build_command`, verifies the
@@ -11,18 +12,7 @@ class BuildStep implements Step {
   final ProcessRunner _runProcess;
 
   BuildStep({ProcessRunner? runProcess})
-      : _runProcess = runProcess ?? _defaultRunProcess;
-
-  static Future<ProcessResult> _defaultRunProcess(
-    String executable,
-    List<String> arguments, {
-    String? workingDirectory,
-  }) =>
-      Process.run(
-        executable,
-        arguments,
-        workingDirectory: workingDirectory,
-      );
+      : _runProcess = runProcess ?? proc.runProcess;
 
   @override
   String get name => 'build';
