@@ -43,6 +43,8 @@ Four interfaces represent the realistic extension points. V1 ships one concrete 
 - `VersionSource` — V1 implementation: `PubspecVersionSource`. Future: `package.json`, `Cargo.toml`, standalone version files.
 - `OutputFormatter` — V1 implementation: `PlayStoreFormatter`. Future: App Store Connect, GitHub Releases, keepachangelog.
 
+  Length constraints are a formatter responsibility, not a global config. Different destinations have radically different limits — Play Store 500 chars per locale, App Store Connect 4000, GitHub Releases effectively unlimited, custom destinations whatever. The `OutputFormatter` interface owns the per-locale length contract; the LLM is told the limit by the formatter, not by global config. This makes adding new formatters (App Store, GitHub Releases, custom destinations) an additive change rather than requiring config-schema rework.
+
 No plugin system, no DI framework. A simple registry in `config.dart` that maps config strings (e.g. `"play_store"`) to factory functions is sufficient for V1.
 
 ## The release pipeline

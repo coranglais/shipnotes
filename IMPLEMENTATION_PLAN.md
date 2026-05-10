@@ -849,6 +849,128 @@ class Pipeline {
 
 ---
 
+## Pre-V1 polish
+
+Three findings from the first Windows dry-run of shipnotes against the Cuando repo. Each is a small but real gap that should land before V1 ships. The tasks are independent and may be implemented in any order; each gets its own commit.
+
+### Task: Per-step timing and live subprocess output
+
+**Purpose:** Make long-running steps observable. Today, `flutter test` (in preflight) and `flutter build appbundle --release` (in build) produce no output during execution, so a slow step is indistinguishable from a hang. Per-step timing is also useful for the user — and for the eventual blog post — to know where time goes.
+
+**What to do:**
+
+1. Add a per-step timing marker. The pipeline already logs a section header before each step via `Logger.step()`. After the step completes, log a closing line of the form `<== {step_name} ({Xs})` where `X` is wall-clock seconds, one decimal place. Shape it consistently in `Logger` so it's the same on every step. `Pipeline` is the natural place to time and emit; steps don't need to know about it.
+
+2. Add `runProcessStreaming` to `lib/src/util/run_process.dart`, alongside the existing `runProcess`. Same `runInShell: Platform.isWindows` semantics; same encoding parameter shape. Difference: uses `Process.start` and pipes stdout/stderr through to the parent process's stdout/stderr in real time, while still capturing the full text for inclusion in error messages on non-zero exit. Returns a `ProcessResult`-shaped record so callers can keep the existing exit-code/stdout/stderr handling.
+
+3. Apply `runProcessStreaming` to exactly two call sites for V1:
+   - `PreflightStep._checkTests` (the `flutter test` / `dart test` call)
+   - `BuildStep` (the configured `build_command`)
+
+   Every other call site keeps `runProcess` (silent capture). Rationale: those calls are fast (`git status`, `git rev-parse`, `git log`, `git tag`, `dart analyze`, `dart format --set-exit-if-changed`, `git commit`, `git tag -a`, `git push`) and silent capture keeps the log clean.
+
+4. Honor `--verbose`: at debug level, `runProcess` should also log captured stdout (it already does in `BuildStep`; centralize so every silent-capture call site behaves the same).
+
+**Tests required:**
+
+- New `test/util/run_process_streaming_test.dart` (minimum 4): exit-code propagation, stdout/stderr capture into the returned record, `runInShell == Platform.isWindows` (locked in via the existing test seam), large-output streaming doesn't deadlock (write more than the OS pipe buffer; the test should complete without hanging).
+- `test/pipeline_test.dart`: an additional case asserting the `<== ...` end-marker appears in the logger output for a fake step.
+
+**Acceptance:**
+
+- Timing visible after every step.
+- Live output visible during `flutter test` and `flutter build appbundle --release` on a real Windows + Cuando run.
+- All existing 107 tests still pass; new helper has its own unit tests.
+- `dart analyze` clean; `dart format` clean.
+
+**Commit message:** `feat: per-step timing and live subprocess output`
+
+### Task: Robust per-locale length validation
+
+**Purpose:** Romance languages (French in particular) translate 15–25% longer than English; the LLM's first attempt sometimes exceeds the configured per-locale length limit, and today's behavior is a hard fail at the formatter validation step with no recovery. The user has to re-run the whole pipeline to retry. Make the LLM more reliably hit the limit, and recover gracefully when it doesn't.
+
+**What to do:**
+
+1. **Strengthen the prompt** (`lib/src/llm/prompts/release_notes.prompt`):
+   - Frame the limit as a hard maximum with a target below it: e.g. "Aim for {{target_chars}} characters per locale; never exceed {{max_chars}}." A target gives the model headroom, the max is the contract.
+   - Add explicit language-verbosity guidance: "Romance languages (French, Spanish, Italian, Portuguese, Catalan) tend to be 15–25% longer than English. Compress aggressively in those locales: use shorter synonyms, drop articles where idiomatic, prefer present tense over compound forms."
+   - Add a sentence about compression techniques: combine related fixes into one bullet, drop adjectives that don't carry information, prefer verbs over noun phrases.
+   - Pick a target/max ratio. Suggested: target = 0.85 × max. Document the rationale in a doc comment on the field where it lives.
+
+2. **Auto-retry** in `GenerateNotesStep`:
+   - After receiving the LLM response, validate every locale against the formatter's length limit (see the OutputFormatter ownership change below — by the time this task lands, the limit comes from the formatter, not config).
+   - If any locale exceeds the limit, send a follow-up prompt naming the over-limit locales and their actual vs. allowed character counts, asking only for shortened versions of those specific locales. Merge the shortened versions back into the result map.
+   - Up to 3 attempts total (initial + 2 retries). Log each retry at info level.
+   - If after 3 attempts a locale is still over-limit, do **not** throw — fall through to step 3 below.
+
+3. **Soft validation fall-through to human review:**
+   - Mark the over-limit locales in the output (e.g., add a list `over_limit_locales: ["fr", "ca"]` to the step's outputs).
+   - Write the files anyway, even if some locales are over-limit. The formatter's hard validation moves to a soft warning at this stage.
+   - `HumanReviewStep` reads `over_limit_locales` from the prior step's outputs and surfaces them prominently in the review prompt: "Locales over length limit: fr (612/500), ca (528/500). Edit before continuing." The user can shorten manually and confirm.
+   - The hard validation in the formatter remains, but only fires if the human review pass approves over-limit content — at which point the user knows what they're doing and an explicit override flag (e.g., `--allow-over-limit`) suppresses the hard check.
+
+**Tests required:**
+
+- `test/steps/generate_notes_test.dart`: add cases for first-attempt success (no retry), one-locale-over-limit retry that converges, all-attempts-fail soft fall-through that still writes files and populates `over_limit_locales`.
+- `test/steps/human_review_test.dart`: add a case where `over_limit_locales` is non-empty and assert the prompt includes the over-limit warning text.
+- Integration test: extend the existing fixture with an LLM mock that returns one over-limit locale on the first attempt and a corrected version on the second. Assert the pipeline completes successfully and the final files are within budget.
+
+**Acceptance:**
+
+- Prompt updated and the changes are reviewable as a diff in `release_notes.prompt`.
+- Auto-retry implemented; tests cover converge / no-converge paths.
+- Soft-validation path exercised in the integration test; the over-limit warning text is visible in the human-review prompt.
+- All tests pass; analyze and format clean.
+
+**Commit message:** `feat: robust per-locale length validation with auto-retry`
+
+### Task: Move length-limit ownership into OutputFormatter
+
+**Purpose:** The 500-character limit is a Play Store concern, not a shipnotes concern. Different destinations have radically different limits: Play Store 500 chars/locale, App Store Connect 4000, GitHub Releases effectively unlimited, custom destinations whatever the user picks. Making each formatter own its own limit is the right architecture and makes adding a new formatter (App Store, GitHub Releases, the user's MGP genealogy site, etc.) an additive change rather than a config-schema migration.
+
+This task should land **before** the auto-retry task above, because the retry path needs the limit to come from the formatter, not from config.
+
+**What to do:**
+
+1. **Interface change** in `lib/src/formatters/output_formatter.dart`:
+   - Add `int get maxCharsPerLocale;` to the `OutputFormatter` interface.
+   - Optionally add `int get targetCharsPerLocale => (maxCharsPerLocale * 0.85).round();` as a default — used by the prompt's target framing. Allow overrides per formatter.
+
+2. **PlayStoreFormatter** declares `maxCharsPerLocale => 500;` as a hard-coded constant. The number lives in the class, not in config.
+
+3. **Config schema migration:**
+   - Remove `output.max_chars_per_locale` from `OutputConfig`.
+   - Update `example/shipnotes.yaml` and any other sample configs.
+   - Update the config loader test that loads `example/shipnotes.yaml` (it should still pass — the field is gone, not relocated).
+   - Update `ConfigException` rejection of unknown keys: `max_chars_per_locale` is now an unknown key under `output:`, so any user with an old config gets a clear error with a migration hint. (Detection plus a friendly message is fine; full auto-migration is overkill for V1.)
+
+4. **GenerateNotesStep:**
+   - Stop reading `config.output.maxCharsPerLocale`.
+   - Read the limit from the constructed `OutputFormatter` instance via `formatter.maxCharsPerLocale`.
+   - Pass `max_chars` (and `target_chars` if used) to the prompt template from there.
+
+5. **Documentation:**
+   - Update `DESIGN.md`'s OutputFormatter extension-seam bullet (handled in the same docs commit that introduces this plan section).
+   - Update README's Configuration section if it mentions per-locale limits.
+
+**Tests required:**
+
+- `test/formatters/play_store_formatter_test.dart`: add a test asserting `maxCharsPerLocale == 500`.
+- `test/config_test.dart`: update the existing tests to remove `max_chars_per_locale` from fixture configs; add a test that an old config with `output.max_chars_per_locale` set throws a `ConfigException` with a migration message.
+- `test/steps/generate_notes_test.dart`: assert that the limit handed to the prompt comes from the formatter, not from config.
+
+**Acceptance:**
+
+- Config schema migration is documented (in DESIGN.md and the relevant commit message).
+- `PlayStoreFormatter` declares its own limit.
+- No behavior change for the current single-formatter Play Store case (still 500 chars/locale).
+- Adding a new formatter is now an additive change — no config-schema work needed.
+- All tests pass; analyze and format clean.
+
+**Commit message:** `refactor: move length-limit ownership into OutputFormatter`
+
+---
+
 ## After V1
 
 These are explicitly not V1 but worth knowing about:
