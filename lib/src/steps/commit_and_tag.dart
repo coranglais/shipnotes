@@ -1,16 +1,43 @@
-import '../util/run_process.dart' hide runProcess;
-import '../util/run_process.dart' as proc show runProcess;
+import 'dart:io';
+
+import '../util/run_process.dart' as proc;
 import 'step.dart';
+
+export '../util/run_process.dart' show ProcessRunner;
 
 /// Step 6 — stages the version bump and release notes, creates a
 /// single release commit, annotated tag, and pushes with
 /// `--follow-tags`. Coupled intentionally per DESIGN.md §The release
 /// pipeline: a half-pushed release is worse than a failed one.
 class CommitAndTagStep implements Step {
-  final ProcessRunner _runProcess;
+  /// Optional test override. When null, production code routes through
+  /// `runProcess` with the current step's logger so `--verbose` debug
+  /// logging happens automatically.
+  final proc.ProcessRunner? _runProcessOverride;
 
-  CommitAndTagStep({ProcessRunner? runProcess})
-      : _runProcess = runProcess ?? proc.runProcess;
+  CommitAndTagStep({proc.ProcessRunner? runProcess})
+      : _runProcessOverride = runProcess;
+
+  Future<ProcessResult> _run(
+    StepContext context,
+    String executable,
+    List<String> arguments,
+  ) {
+    final override = _runProcessOverride;
+    if (override != null) {
+      return override(
+        executable,
+        arguments,
+        workingDirectory: context.workingDirectory,
+      );
+    }
+    return proc.runProcess(
+      executable,
+      arguments,
+      workingDirectory: context.workingDirectory,
+      logger: context.logger,
+    );
+  }
 
   @override
   String get name => 'commit_and_tag';
@@ -57,11 +84,7 @@ class CommitAndTagStep implements Step {
     await _git(context, ['commit', '-m', message]);
     await _git(context, ['tag', '-a', tag, '-m', message]);
 
-    final headResult = await _runProcess(
-      'git',
-      const ['rev-parse', 'HEAD'],
-      workingDirectory: context.workingDirectory,
-    );
+    final headResult = await _run(context, 'git', const ['rev-parse', 'HEAD']);
     if (headResult.exitCode != 0) {
       throw StateError(
         'git rev-parse HEAD failed: ${headResult.stderr}',
@@ -75,11 +98,7 @@ class CommitAndTagStep implements Step {
   }
 
   Future<void> _git(StepContext context, List<String> args) async {
-    final r = await _runProcess(
-      'git',
-      args,
-      workingDirectory: context.workingDirectory,
-    );
+    final r = await _run(context, 'git', args);
     if (r.exitCode != 0) {
       throw StateError(
         'git ${args.join(' ')} failed (exit ${r.exitCode}): ${r.stderr}',

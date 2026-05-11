@@ -38,6 +38,7 @@ class Pipeline {
     final previousOutputs = <String, Map<String, dynamic>>{};
     for (final step in steps) {
       logger.step(step.name);
+      final start = DateTime.now();
       final context = StepContext(
         config: config,
         logger: logger,
@@ -53,6 +54,7 @@ class Pipeline {
       );
       if (existing != null) {
         logger.info('  Skipping (inputs unchanged since last run).');
+        logger.stepSkipped(step.name);
         previousOutputs[step.name] = existing.outputs;
         continue;
       }
@@ -67,6 +69,7 @@ class Pipeline {
         step.number,
       );
       previousOutputs[step.name] = outputs;
+      logger.stepEnd(step.name, DateTime.now().difference(start));
     }
 
     return PipelineResult(

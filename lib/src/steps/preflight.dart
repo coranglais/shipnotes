@@ -4,9 +4,10 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../llm/anthropic_provider.dart' show missingKeyMessage;
-import '../util/run_process.dart' hide runProcess;
-import '../util/run_process.dart' as proc show runProcess;
+import '../util/run_process.dart' as proc;
 import 'step.dart';
+
+export '../util/run_process.dart' show ProcessRunner;
 
 /// Signature for the interactive gitignore prompt. Tests inject a
 /// function that returns a canned yes/no.
@@ -19,17 +20,72 @@ typedef GitignorePrompt = Future<bool> Function(String question);
 /// check has already failed — no point prompting the user when the
 /// release is about to abort anyway.
 class PreflightStep implements Step {
-  final ProcessRunner _runProcess;
+  /// Test override for silent-capture subprocess calls (git, dart
+  /// analyze, dart format). When null, production code routes through
+  /// `runProcess` with the current step's logger so `--verbose` debug
+  /// logging happens automatically.
+  final proc.ProcessRunner? _runProcessOverride;
+
+  /// Test override for the streaming subprocess call (`dart test` /
+  /// `flutter test`). When null, production code routes through
+  /// `runProcessStreaming` so output is visible live. Falls back to
+  /// [_runProcessOverride] when only the silent seam is injected, so
+  /// existing tests that only set `runProcess` keep working.
+  final proc.ProcessRunner? _runProcessStreamingOverride;
+
   final Map<String, String> _environment;
   final GitignorePrompt? _gitignorePrompt;
 
   PreflightStep({
-    ProcessRunner? runProcess,
+    proc.ProcessRunner? runProcess,
+    proc.ProcessRunner? runProcessStreaming,
     Map<String, String>? environment,
     GitignorePrompt? gitignorePrompt,
-  })  : _runProcess = runProcess ?? proc.runProcess,
+  })  : _runProcessOverride = runProcess,
+        _runProcessStreamingOverride = runProcessStreaming ?? runProcess,
         _environment = environment ?? Platform.environment,
         _gitignorePrompt = gitignorePrompt;
+
+  Future<ProcessResult> _run(
+    StepContext context,
+    String executable,
+    List<String> arguments,
+  ) {
+    final override = _runProcessOverride;
+    if (override != null) {
+      return override(
+        executable,
+        arguments,
+        workingDirectory: context.workingDirectory,
+      );
+    }
+    return proc.runProcess(
+      executable,
+      arguments,
+      workingDirectory: context.workingDirectory,
+      logger: context.logger,
+    );
+  }
+
+  Future<ProcessResult> _runStreaming(
+    StepContext context,
+    String executable,
+    List<String> arguments,
+  ) {
+    final override = _runProcessStreamingOverride;
+    if (override != null) {
+      return override(
+        executable,
+        arguments,
+        workingDirectory: context.workingDirectory,
+      );
+    }
+    return proc.runProcessStreaming(
+      executable,
+      arguments,
+      workingDirectory: context.workingDirectory,
+    );
+  }
 
   @override
   String get name => 'preflight';
@@ -116,11 +172,7 @@ class PreflightStep implements Step {
   }
 
   Future<void> _checkGitClean(StepContext context) async {
-    final r = await _runProcess(
-      'git',
-      const ['status', '--porcelain'],
-      workingDirectory: context.workingDirectory,
-    );
+    final r = await _run(context, 'git', const ['status', '--porcelain']);
     if (r.exitCode != 0) {
       throw _CheckFailed('git status failed: ${r.stderr}');
     }
@@ -131,10 +183,10 @@ class PreflightStep implements Step {
   }
 
   Future<void> _checkMainBranch(StepContext context) async {
-    final r = await _runProcess(
+    final r = await _run(
+      context,
       'git',
       const ['rev-parse', '--abbrev-ref', 'HEAD'],
-      workingDirectory: context.workingDirectory,
     );
     if (r.exitCode != 0) {
       throw _CheckFailed('git rev-parse failed: ${r.stderr}');
@@ -148,21 +200,17 @@ class PreflightStep implements Step {
   }
 
   Future<void> _checkDartAnalyze(StepContext context) async {
-    final r = await _runProcess(
-      'dart',
-      const ['analyze'],
-      workingDirectory: context.workingDirectory,
-    );
+    final r = await _run(context, 'dart', const ['analyze']);
     if (r.exitCode != 0) {
       throw _CheckFailed('dart analyze exited ${r.exitCode}\n${r.stdout}');
     }
   }
 
   Future<void> _checkDartFormat(StepContext context) async {
-    final r = await _runProcess(
+    final r = await _run(
+      context,
       'dart',
       const ['format', '--set-exit-if-changed', '.'],
-      workingDirectory: context.workingDirectory,
     );
     if (r.exitCode != 0) {
       throw _CheckFailed(
@@ -181,11 +229,7 @@ class PreflightStep implements Step {
       useFlutter = RegExp(r'^flutter:', multiLine: true).hasMatch(content);
     }
     final cmd = useFlutter ? 'flutter' : 'dart';
-    final r = await _runProcess(
-      cmd,
-      const ['test'],
-      workingDirectory: context.workingDirectory,
-    );
+    final r = await _runStreaming(context, cmd, const ['test']);
     if (r.exitCode != 0) {
       throw _CheckFailed('$cmd test exited ${r.exitCode}');
     }

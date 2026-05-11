@@ -71,6 +71,22 @@ class Logger {
     _sink.writeln(_color('==> $name', '$_bold$_cyan'));
   }
 
+  /// Prints a step-end marker with elapsed time. Always shown. Paired
+  /// with [step] (the open) so a reader can see where each step started
+  /// and stopped. Uses the dim color so completed-step lines don't
+  /// compete visually with the active [step] header above them.
+  void stepEnd(String name, Duration elapsed) {
+    final secs = (elapsed.inMilliseconds / 1000).toStringAsFixed(1);
+    _sink.writeln(_color('<== $name (${secs}s)', _dim));
+  }
+
+  /// Prints a step-end marker for a skipped step. Always shown. Uses a
+  /// verb instead of `(0.0s)` because skipped steps did effectively no
+  /// wall-clock work and the verb reads more clearly in the log.
+  void stepSkipped(String name) {
+    _sink.writeln(_color('<== $name skipped', _dim));
+  }
+
   /// Prints a green check + message. Always shown.
   void success(String message) {
     _sink.writeln(_color('  \u2713 $message', _green));

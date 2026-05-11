@@ -35,6 +35,44 @@ class _NullSink implements IOSink {
   Future<void> get done => Future.value();
 }
 
+/// Buffering [IOSink] used to inspect what the pipeline's logger wrote.
+class _BufferSink implements IOSink {
+  final StringBuffer _buffer = StringBuffer();
+
+  String get output => _buffer.toString();
+
+  @override
+  Encoding encoding = utf8;
+  @override
+  void write(Object? obj) => _buffer.write(obj);
+  @override
+  void writeln([Object? obj = '']) => _buffer.writeln(obj);
+  @override
+  void writeAll(Iterable<dynamic> objects, [String separator = '']) {
+    var first = true;
+    for (final o in objects) {
+      if (!first) _buffer.write(separator);
+      _buffer.write(o);
+      first = false;
+    }
+  }
+
+  @override
+  void writeCharCode(int charCode) => _buffer.writeCharCode(charCode);
+  @override
+  void add(List<int> data) => _buffer.write(utf8.decode(data));
+  @override
+  void addError(Object error, [StackTrace? stackTrace]) {}
+  @override
+  Future<void> addStream(Stream<List<int>> stream) async {}
+  @override
+  Future<void> close() async {}
+  @override
+  Future<void> flush() async {}
+  @override
+  Future<void> get done => Future.value();
+}
+
 class _FakeStep implements Step {
   @override
   final String name;
@@ -290,6 +328,73 @@ void main() {
       inputValue = 'second';
       await pipeline.run(options: const StepOptions());
       expect(step.runCount, 2);
+    });
+
+    test('emits a <== step_name (Xs) end marker after each step', () async {
+      final sink = _BufferSink();
+      final inspectableLogger = Logger(
+        level: LogLevel.info,
+        sink: sink,
+        errorSink: _NullSink(),
+      );
+      final step = _FakeStep(
+        name: 'sample',
+        number: 1,
+        runFn: (_) async => const {},
+      );
+      final pipeline = Pipeline(
+        [step],
+        config,
+        inspectableLogger,
+        workingDirectory: tempDir.path,
+      );
+      await pipeline.run(options: const StepOptions());
+      expect(sink.output, contains('==> sample'));
+      expect(
+        sink.output,
+        matches(RegExp(r'<== sample \(\d+\.\d+s\)')),
+        reason: 'pipeline should emit a timed end marker after the step runs',
+      );
+    });
+
+    test('emits a <== step_name skipped marker on the skip path', () async {
+      // First run populates state.
+      final step = _FakeStep(
+        name: 'idempotent',
+        number: 1,
+        runFn: (_) async => const {'k': 'v'},
+        inputsFn: (_) => const {'same': 1},
+      );
+      final firstPipeline = Pipeline(
+        [step],
+        config,
+        logger,
+        workingDirectory: tempDir.path,
+      );
+      await firstPipeline.run(options: const StepOptions());
+
+      // Second run with a fresh logger sink so we can isolate the skip
+      // output. State should match, so the step skips and the marker
+      // should read "skipped".
+      final sink = _BufferSink();
+      final inspectableLogger = Logger(
+        level: LogLevel.info,
+        sink: sink,
+        errorSink: _NullSink(),
+      );
+      final secondPipeline = Pipeline(
+        [step],
+        config,
+        inspectableLogger,
+        workingDirectory: tempDir.path,
+      );
+      await secondPipeline.run(options: const StepOptions());
+      expect(sink.output, contains('<== idempotent skipped'));
+      expect(
+        sink.output,
+        isNot(matches(RegExp(r'<== idempotent \(\d'))),
+        reason: 'skipped steps should not show a duration marker',
+      );
     });
   });
 }

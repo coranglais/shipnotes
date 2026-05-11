@@ -2,17 +2,43 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import '../util/run_process.dart' hide runProcess;
-import '../util/run_process.dart' as proc show runProcess;
+import '../util/run_process.dart' as proc;
 import 'step.dart';
 
-/// Step 7 — runs `config.pipeline.build_command`, verifies the
-/// expected artifact exists, records its path and size.
-class BuildStep implements Step {
-  final ProcessRunner _runProcess;
+export '../util/run_process.dart' show ProcessRunner;
 
-  BuildStep({ProcessRunner? runProcess})
-      : _runProcess = runProcess ?? proc.runProcess;
+/// Step 7 — runs `config.pipeline.build_command`, verifies the
+/// expected artifact exists, records its path and size. Production
+/// default streams the build's stdout/stderr to the parent process so
+/// long Flutter builds aren't mistaken for hangs; tests can inject a
+/// silent-capture override and the streaming branch is bypassed.
+class BuildStep implements Step {
+  /// Optional test override. When null, production code routes through
+  /// `runProcessStreaming` so build output is visible live.
+  final proc.ProcessRunner? _runProcessOverride;
+
+  BuildStep({proc.ProcessRunner? runProcess})
+      : _runProcessOverride = runProcess;
+
+  Future<ProcessResult> _run(
+    StepContext context,
+    String executable,
+    List<String> arguments,
+  ) {
+    final override = _runProcessOverride;
+    if (override != null) {
+      return override(
+        executable,
+        arguments,
+        workingDirectory: context.workingDirectory,
+      );
+    }
+    return proc.runProcessStreaming(
+      executable,
+      arguments,
+      workingDirectory: context.workingDirectory,
+    );
+  }
 
   @override
   String get name => 'build';
@@ -55,20 +81,13 @@ class BuildStep implements Step {
     }
 
     context.logger.info('  Running: $command');
-    final r = await _runProcess(
-      parts.first,
-      parts.skip(1).toList(),
-      workingDirectory: context.workingDirectory,
-    );
+    final r = await _run(context, parts.first, parts.skip(1).toList());
     if (r.exitCode != 0) {
       throw StateError(
         'Build failed (exit ${r.exitCode}).\n'
         'stdout:\n${r.stdout}\n'
         'stderr:\n${r.stderr}',
       );
-    }
-    if ((r.stdout as String).trim().isNotEmpty) {
-      context.logger.debug(r.stdout as String);
     }
 
     final artifactFile = File(outputPath);

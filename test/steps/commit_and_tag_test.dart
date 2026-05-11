@@ -5,7 +5,6 @@ import 'package:shipnotes/src/config.dart';
 import 'package:shipnotes/src/logger.dart';
 import 'package:shipnotes/src/steps/commit_and_tag.dart';
 import 'package:shipnotes/src/steps/step.dart';
-import 'package:shipnotes/src/util/run_process.dart' show ProcessRunner;
 import 'package:test/test.dart';
 
 class _NullSink implements IOSink {

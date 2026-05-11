@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../logger.dart';
 import '../util/run_process.dart';
 import 'commit_source.dart';
 
@@ -17,7 +18,12 @@ class GitCommitSource implements CommitSource {
   /// Working directory for the `git` subprocess — the target repo root.
   final String workingDirectory;
 
-  GitCommitSource({required this.workingDirectory});
+  /// Optional logger. When provided, captured stdout/stderr from each
+  /// `git` invocation are emitted at debug level so `--verbose` works
+  /// uniformly with the rest of the silent-capture call sites.
+  final Logger? logger;
+
+  GitCommitSource({required this.workingDirectory, this.logger});
 
   static const _recordSep = '\x1e'; // ASCII record separator
   static const _fieldSep = '\x1f'; // ASCII unit separator
@@ -32,6 +38,7 @@ class GitCommitSource implements CommitSource {
       workingDirectory: workingDirectory,
       stdoutEncoding: utf8,
       stderrEncoding: utf8,
+      logger: logger,
     );
     if (result.exitCode != 0) {
       throw GitException(
@@ -71,6 +78,7 @@ class GitCommitSource implements CommitSource {
       workingDirectory: workingDirectory,
       stdoutEncoding: utf8,
       stderrEncoding: utf8,
+      logger: logger,
     );
     if (result.exitCode != 0) {
       throw GitException(

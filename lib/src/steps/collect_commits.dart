@@ -70,7 +70,10 @@ class CollectCommitsStep implements Step {
     final cfg = context.config.commitSource;
     switch (cfg.type) {
       case 'git':
-        return GitCommitSource(workingDirectory: context.workingDirectory);
+        return GitCommitSource(
+          workingDirectory: context.workingDirectory,
+          logger: context.logger,
+        );
       default:
         throw UnsupportedError(
           'Unknown commit source type: ${cfg.type}. V1 supports: git.',

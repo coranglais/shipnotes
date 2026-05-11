@@ -4,9 +4,9 @@ This is the living status document for shipnotes. Claude Code updates it after e
 
 ## Current status
 
-**Phase:** V1 complete. The integration test (the V1 acceptance contract) passes.
+**Phase:** V1 complete + Pre-V1 polish in progress. Per-step timing and live subprocess output landed 2026-05-11.
 
-**Next task:** none — V1 is done. Future work is in "Follow-up work" below and in `IMPLEMENTATION_PLAN.md` §After V1.
+**Next task:** Pre-V1 polish — **"Move length-limit ownership into OutputFormatter"** (`IMPLEMENTATION_PLAN.md` §Pre-V1 polish). The plan calls for this to land *before* the auto-retry task since the retry path needs the limit to come from the formatter.
 
 ## Task status
 
@@ -167,6 +167,96 @@ If any of these are wrong, flag them before I start Task 1:
 - **Task 11 (2026-04-23):** Implemented `bin/shipnotes.dart`, `lib/shipnotes.dart`, and `test/integration/full_pipeline_test.dart`. **Library exports:** `lib/shipnotes.dart` re-exports exactly the classes the plan listed — `ShipnotesConfig` and its nested config classes, `Pipeline` + `PipelineResult`, `Logger` + `LogLevel`, and the four extension-seam interfaces (`LLMProvider`, `CommitSource`, `VersionSource`, `OutputFormatter`) — plus the two associated domain classes (`Commit`, `VersionBump`). Nothing else from `lib/src/` is re-exported. `bin/shipnotes.dart` imports step implementations directly from `src/` since they're not part of the public surface. **CLI:** uses `package:args`, supports every flag/option from the plan (`--version-bump`, `--force`, `--force-step`, `--verbose`, `--dry-run`, `--skip-confirmation`, `--help`). Resolves `workingDirectory` as the absolute parent of the config path. Catches exceptions, logs them, exits 1 — clean exit 0 on success. **Integration test:** sets up a fixture repo + a bare local origin (so `git push --follow-tags` works), seeds 7 commits (1 initial + 6 varied), injects a `_MockLLMProvider` and a `fakeBuildRunner` that writes the AAB file. **Deviation from Task 0 answer 7:** the answer preferred the fixture's `shipnotes.yaml` to drive the build via a benign config command like `touch ...`, but `touch` isn't cross-platform. Instead the test injects a `runProcess` into `BuildStep` that creates the artifact file directly. The spirit is preserved — the real `Pipeline`, `BuildStep`, and other classes run; only the leaf subprocess is faked. All plan assertions pass: version bumped in pubspec, locale files written with expected content, release commit + annotated tag created, artifact exists, all 9 state files (`01_preflight.json` through `09_summarize.json`) written. All 102 tests in the suite pass — **V1 is done**.
 - **Pre-V1 fix (2026-05-09):** First Windows dry-run against the Cuando repo crashed in preflight at `flutter test` with `ProcessException: The system cannot find the file specified`. Root cause: Dart's `Process.run` does not consult `PATHEXT` on Windows (https://github.com/dart-lang/sdk/issues/37751), so a bare name like `flutter` resolves to the Unix shell script (`flutter`) instead of `flutter.bat`. Two of nine pipeline steps (preflight `flutter test`, build `flutter build appbundle --release`) were broken on Windows. Introduced `lib/src/util/run_process.dart` with a `runProcess` helper that sets `runInShell: Platform.isWindows` (delegating to `cmd.exe`, which honors PATHEXT) and a `ProcessRunner` typedef (moved here from `preflight.dart`; the old location now re-exports). Refactored `preflight.dart`, `commit_and_tag.dart`, `build.dart`, `git_commit_source.dart`, and `human_review.dart` (editor invocation) to route through the helper — the existing `runProcess` constructor seam on each step is preserved so the integration test's BuildStep injection still works. Added a test seam (`debugSetProcessRunImpl`) and 5 unit tests in `test/util/run_process_test.dart` that lock in the `runInShell == Platform.isWindows` contract via inspection without spawning real processes (one test does spawn `git --version` to verify the seam restores cleanly). All 107 tests pass; `dart analyze` and `dart format` clean.
 - **Pre-V1 polish (2026-05-08):** Renamed the credential env var from the generic `ANTHROPIC_API_KEY` to the tool-scoped `SHIPNOTES_ANTHROPIC_KEY` after a Cuando dry-run surfaced the silent-collision risk (any other tool reading the conventional name would grab the same key). No backward-compatibility fallback — V1 hadn't shipped, so no users to deprecate. Source updates in `anthropic_provider.dart` and `preflight.dart`; the missing-key error message is now multi-line with cmd / PowerShell / Unix `set`/`export` syntax and a link to `console.anthropic.com/settings/keys`, factored into a shared `missingKeyMessage` const exported from `anthropic_provider.dart`. Both call sites carry a comment block flagging where future credential-source resolution (OS keychain, credential helpers) would slot in. Added a Configuration section to `README.md`. Updated `IMPLEMENTATION_PLAN.md`, `DESIGN.md`, `.env.example`, and tests (`preflight_test.dart`, `full_pipeline_test.dart`). All 102 tests still pass; `dart analyze` and `dart format` clean.
+
+## Pre-V1 polish — Per-step timing and live subprocess output
+
+**Status:** Done (2026-05-11).
+
+### Implementation notes (2026-05-11)
+
+Followed the recon plan as confirmed. Both judgment-call decisions applied: `stepEnd` fires on the skip path (via a separate `Logger.stepSkipped(name)` method that prints `<== {name} skipped` rather than `(0.0s)` per the user's "skipped reads cleaner" preference); `runProcess` got an optional `Logger? logger` named param that logs captured stdout AND stderr at debug level when non-empty.
+
+**Logger.** Added `stepEnd(name, Duration)` and `stepSkipped(name)`, both always-shown like `step()`, both dim-colored so completed steps don't compete visually with the active `==>` header above them. Duration formatted as one decimal (`(1.3s)`).
+
+**Pipeline.** Captures `start = DateTime.now()` immediately before each step's read/run. Emits `stepEnd(name, elapsed)` after a successful run; emits `stepSkipped(name)` on the skip path. State persistence happens between `step.run()` and `stepEnd` (so the marker reflects total wall-clock including the state write — appropriate, since both are work the pipeline does).
+
+**`runProcess` / `runProcessStreaming`.** Both live in `lib/src/util/run_process.dart`. Same signature shape; `runProcess` uses the existing `_runImpl` seam (`debugSetProcessRunImpl`), `runProcessStreaming` uses a new `_startImpl` seam (`debugSetProcessStartImpl`). Streaming pipes bytes to live IO sinks (default `stdout`/`stderr`) while concurrently buffering into `BytesBuilder`s; once `exitCode` resolves and both stream-listeners finish, the buffered bytes are decoded and packed into a `ProcessResult` with the real `process.pid`.
+
+**One additive deviation from the plan worth flagging.** `runProcessStreaming` took an extra pair of named params — `IOSink? liveStdout, IOSink? liveStderr` — that default to `stdout`/`stderr`. The plan literally said "pipes stdout/stderr through to the parent process's stdout/stderr." That's still the production behavior; the params exist so the streaming unit tests can pass a `_NullSink` to suppress live output that would otherwise pollute the test runner's log. Production callers don't pass them. Pragmatic test-friendliness; no production-surface change.
+
+**`logger` on `runProcessStreaming`.** Accepted for signature symmetry with `runProcess` but intentionally unused (output is already going live to the parent — a debug log would duplicate). Doc-commented on the function.
+
+**ProcessRunner typedef stayed narrow.** Did *not* expand it to include `Logger? logger`. Reason: expanding would cascade into ~10 test fakes (closures + named functions) all needing extra optional params. Instead, each step refactored its internal pattern: stores the injected runner as `_runProcessOverride` (nullable); calls go through a small per-step `_run(StepContext, ...)` dispatcher that uses the override if set, else routes through `proc.runProcess(... logger: ctx.logger)` (or `proc.runProcessStreaming(...)`) directly. Net effect: production gets centralized verbose logging via the helper's `logger` param; tests stay unchanged. PreflightStep additionally took a second optional `runProcessStreaming` constructor param that falls back to `runProcess` if only the silent seam was injected — so existing PreflightStep tests work without modification.
+
+**GitCommitSource.** Threaded an optional `Logger? logger` through the constructor and passes it to `runProcess` so `--verbose` covers git_commit_source too. `CollectCommitsStep` now passes `context.logger`.
+
+**Two streaming call sites only.** `PreflightStep._checkTests` and `BuildStep` are the only sites switched to streaming. All other subprocess sites (preflight's git/dart/dart analyze/dart format, commit_and_tag's git, git_commit_source's git) still use `runProcess` (silent + optional debug-logging when logger is passed).
+
+**BuildStep cleanup.** Dropped its previous local `context.logger.debug(r.stdout)` (lines 70–72 of the prior version). The new streaming path emits live output; the silent-test-injection path doesn't need verbose logging. Behavior change for tests using the constructor-injected silent runner: they no longer get verbose stdout logging, which is fine because tests run at `LogLevel.error` anyway.
+
+**Tests.**
+
+- `test/util/run_process_streaming_test.dart` (new, 5 tests): runInShell forwarded; exit code propagated; canned stdout/stderr captured into the result; **256 KiB no-deadlock test** (spawns a real `dart run <tempscript>` that emits 256 KiB to stdout; passes within seconds, would hang indefinitely without concurrent drain); executable/args/cwd forwarded.
+- `test/pipeline_test.dart` (extended, +2 tests): `==> sample` + matching `<== sample (\d+\.\d+s)` end marker; `<== idempotent skipped` appears on the skip path and does NOT carry a `(Xs)` suffix.
+
+All 114 tests pass (107 prior + 5 streaming + 2 pipeline markers). `dart analyze` clean. `dart format` clean.
+
+### Recon (2026-05-10)
+
+Surveyed the existing pieces the plan touches. Findings below; nothing blocks implementation, but two small judgment calls deserve a sign-off before I write code.
+
+**1. Logger.** `Logger.step(name)` (in `lib/src/logger.dart` line 69) prints a blank line spacer then `==> {name}` in bold cyan, always, ignoring level. No existing peer for end-of-step. Proposed addition:
+
+```dart
+/// Prints a step-end marker with elapsed time. Always shown. Mirrors
+/// [step] visually so opens/closes pair clearly in the log.
+void stepEnd(String name, Duration elapsed) {
+  final secs = (elapsed.inMilliseconds / 1000).toStringAsFixed(1);
+  _sink.writeln(_color('<== $name (${secs}s)', _dim));
+}
+```
+
+The dim color (already defined in the class) gives less visual weight than the opening `==>` marker, so a series of completed steps doesn't compete with the active step header. Format `(Xs)` with one decimal matches the plan's spec literally.
+
+**2. Pipeline.** `Logger.step()` is called once at `pipeline.dart` line 40, immediately before each step runs (or is skipped). The plan's claim is correct — no Step/StepBase change needed; capture `start` before the read/run, emit `stepEnd` after. One small judgment call: the skip branch (existing state matches) currently logs `"Skipping (inputs unchanged since last run)."` and then `continue`s. I plan to call `stepEnd` on the skip path too, since the plan says "timing visible on every step" and skipped steps still consumed wall-clock time (state read + hash compute). Skip-path elapsed will be tiny but present and will document that the skip happened. Flag if you'd rather suppress on skip.
+
+**3. `runProcess`.** Current shape (in `lib/src/util/run_process.dart`):
+
+```dart
+Future<ProcessResult> runProcess(
+  String executable,
+  List<String> arguments, {
+  String? workingDirectory,
+  Encoding? stdoutEncoding,
+  Encoding? stderrEncoding,
+});  // applies runInShell: Platform.isWindows internally
+```
+
+`ProcessResult` is a sealed value class with `pid`, `exitCode`, `stdout`, `stderr` — fine to return directly from the streaming helper too (no need for a separate record type). Mirroring concretely: same name suffix `runProcessStreaming`, same positional + named args, same `runInShell: Platform.isWindows` decision applied internally. Different impl: uses `Process.start`, pipes `process.stdout` and `process.stderr` to `stdout`/`stderr` in real time via `Stream.listen` while concurrently appending to in-memory `BytesBuilder`s, then constructs and returns a `ProcessResult` from the captured bytes once the process exits. This makes the on-failure error message (in `BuildStep`) still able to include stdout/stderr. The encoding params apply to the captured copies; the live passthrough writes raw bytes to the parent's stdout/stderr (terminal handles its own decoding).
+
+**Verbose-mode centralization.** Currently `BuildStep` (lines 70–72) is the only silent-capture call site that logs stdout at debug level. The plan asks to centralize. The cleanest centralization is to add an optional `Logger? logger` parameter to `runProcess` — when provided, log captured stdout at debug after the call returns. This means every silent-capture call site (preflight's git/dart calls, commit_and_tag's git calls, git_commit_source) gets `--verbose` stdout logging for free, and `BuildStep` stops doing it itself. Flag if you'd rather keep the helper logger-agnostic and instead introduce a tiny `runProcessLogged(logger, ...)` wrapper.
+
+**4. Two streaming call sites.**
+
+- `PreflightStep._checkTests` (`preflight.dart` lines 174–192): uses `_runProcess` (the constructor-injected `ProcessRunner`, defaults to `runProcess`). No wrapping logic beyond exit-code check and a `_CheckFailed` throw. Swap is clean.
+- `BuildStep.run` (`build.dart` line 58): uses `_runProcess` (same pattern, defaults to `runProcess`). Wrapping: exit-code check + on-failure error includes stdout/stderr (must keep), the debug-log of stdout at lines 70–72 (will move to the helper per centralization above), artifact-existence check after. Swap is clean if the streaming helper returns a `ProcessResult` with captured stdout/stderr — which the design above does.
+
+The integration test's `BuildStep(runProcess: fakeBuildRunner)` injection still works: the typedef stays, the test's fake returns a `ProcessResult` directly, no streaming involved. The default switches from `runProcess` to `runProcessStreaming`. Same for `PreflightStep`.
+
+**5. Test seam.** Yes — `debugSetProcessRunImpl` (run_process.dart line 50) installs a fake `ProcessRunImpl` (signature includes `runInShell` so tests can assert it). For streaming, I'll add an analogous seam: a `ProcessStartImpl` typedef matching `Process.start`'s essentials (executable, args, workingDirectory, runInShell — Process.start returns `Future<Process>`), and `debugSetProcessStartImpl(impl)` to install a fake. The `runInShell == Platform.isWindows` test then installs a fake Process.start, calls `runProcessStreaming`, and asserts the observed `runInShell` value — same pattern as the existing test on line 11 of `run_process_test.dart`.
+
+**6. Pipe-buffer / no-deadlock test plan.** Linux pipe buffer is typically 64 KiB; Windows is variable (~4–8 KiB). The deadlock to guard against: subprocess emits more than the buffer holds → blocks on write waiting for reader. If `runProcessStreaming` awaits `process.exitCode` *before* draining stdout, the process never exits, and the await never returns. The streaming helper must drain concurrently.
+
+Test plan: write a tiny temp `.dart` file with a one-liner `main` that emits ≥256 KiB to stdout and exits 0, then `runProcessStreaming('dart', ['run', tempScript.path])`. `dart` is guaranteed to be on PATH wherever shipnotes' tests run (test harness uses it). Assert: completes within a generous timeout (e.g. 30s), exit code 0, captured stdout length ≥ 256 KiB. Cross-platform without depending on python/bash. Tear down the temp file in `tearDown`.
+
+The existing `runProcess` test for runInShell uses the seam (no real process). The streaming runInShell test will use the seam too. The pipe-buffer test is the one that has to actually spawn a real process.
+
+**Open questions / judgment calls to confirm before implementation.**
+
+- (a) Emit `stepEnd` on the skip path? *(I recommend yes — small but informative.)*
+- (b) Centralize verbose-stdout logging by adding `Logger? logger` to `runProcess`? *(I recommend yes — minimal API addition, every silent-capture site benefits.)*
+
+If both are fine as proposed, this is "no blockers, ready to implement." I'll wait for your call on (a) and (b) before touching code.
 
 ## Follow-up work
 
