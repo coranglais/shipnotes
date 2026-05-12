@@ -969,6 +969,62 @@ This task should land **before** the auto-retry task above, because the retry pa
 
 **Commit message:** `refactor: move length-limit ownership into OutputFormatter`
 
+### Task: Parting message with cleanup recipe on abort or dry-run
+
+**Purpose:** Today, when shipnotes exits without completing a real ship — preflight failure, `--dry-run`, user rejects at human review, build fails — it leaves real artifacts on disk (a bumped `pubspec.yaml`, a `release_notes/v{version}/` directory, state files under `.shipnotes/state/`) and prints no guidance about what to do next. The user is left to figure out cleanup from a `git status` they may not have seen before. That's V1-quality friction at the worst possible moment (a failed/aborted ship). This task closes that loop with a clear parting message.
+
+**What to do:**
+
+1. At the top level (`bin/shipnotes.dart`), in *both* the success-but-dry-run path and the catch block, emit a parting message that:
+   - Lists every artifact written but not committed, derived from the state files in `.shipnotes/state/` (state is the source of truth for which steps ran). Specifically: pubspec.yaml change if `02_version_bump.json` exists; release notes files if `04_generate_notes.json` exists.
+   - Offers two clearly labeled paths forward:
+     - **Resume**: `re-run shipnotes` (state is preserved; pipeline picks up at the first incomplete step).
+     - **Discard and start fresh**: a copy-pasteable one-liner that reverts `pubspec.yaml`, removes the `release_notes/v{version}/` directory, and clears `.shipnotes/state/`.
+   - Tells the user explicitly which they're in: "Dry run complete." vs. "Pipeline failed at step N (name)." vs. "Pipeline aborted at human review."
+
+2. **Sample output:**
+
+   ```
+   Dry run complete. No commits made.
+
+   Files written but not committed:
+     pubspec.yaml (bumped 0.1.1+2 → 0.1.2+3)
+     release_notes/v0.1.2+3/en.txt (450 chars)
+     release_notes/v0.1.2+3/es.txt (480 chars)
+
+   To resume: re-run shipnotes (state in .shipnotes/state/ is preserved).
+   To discard and start fresh:
+     git checkout -- pubspec.yaml
+     rm -rf release_notes/v0.1.2+3/ .shipnotes/state/
+   ```
+
+   The recipe should use forward-slashes (work on cmd, PowerShell, and Unix shells) — equivalent to the existing convention everywhere else in the codebase.
+
+3. State-file inspection lives in a small helper (e.g. `lib/src/cleanup_recipe.dart`) so it can be unit-tested without spawning a pipeline. The helper takes a working directory and returns a structured `ParteingMessage` (or similar) with the list of artifacts + the version + the recipe lines.
+
+4. **Edge cases to handle:**
+   - Step 4 ran but step 6 did not (notes written, not committed). → Show release_notes in the cleanup recipe.
+   - Step 2 ran but step 4 did not (pubspec bumped, no notes). → Show pubspec.yaml only.
+   - Neither step ran (preflight failed). → Show only `rm -rf .shipnotes/state/` (or omit the cleanup recipe entirely if there are no artifacts).
+   - Pipeline completed a real ship (commit/tag/push succeeded). → No parting message — git history is the artifact.
+   - User has pre-existing release_notes/v{old_version}/ directories from prior real ships. → The recipe must target only the current version's directory (`release_notes/v{new_version}/`), never `release_notes/` wholesale.
+
+5. **Wiring.** `Pipeline.run` already throws on step failure. `bin/shipnotes.dart`'s `try/catch` already catches it. The new logic slots into the catch block (failure path) and immediately after `pipeline.run` returns (success path, gated on `options.dryRun`).
+
+**Tests required:**
+
+- `test/cleanup_recipe_test.dart` (minimum 4): pubspec-only case; pubspec + notes case; preflight-failed case (no state files for steps 2 or 4); per-version directory targeting (the recipe never matches an unrelated `release_notes/v0.1.0+1/`).
+- `test/integration/full_pipeline_test.dart`: extend the existing dry-run-via-skip-confirmation flow to assert the parting message appears in the logger output (or stdout) with the expected artifact list.
+
+**Acceptance:**
+
+- After any non-shipping exit, the user sees a parting message with the cleanup recipe.
+- The recipe targets the current version's artifacts only.
+- All existing tests pass; new helper has its own unit tests.
+- `dart analyze` clean; `dart format` clean.
+
+**Commit message:** `feat: parting message with cleanup recipe on abort or dry-run`
+
 ---
 
 ## After V1

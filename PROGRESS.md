@@ -4,9 +4,9 @@ This is the living status document for shipnotes. Claude Code updates it after e
 
 ## Current status
 
-**Phase:** V1 complete + Pre-V1 polish complete. All three Pre-V1 polish tasks have landed. Robust per-locale length validation (auto-retry + soft fall-through + `--allow-over-limit`) landed 2026-05-12.
+**Phase:** V1 complete + Pre-V1 polish nearly complete. First three Pre-V1 polish tasks have landed (Windows process spawning, OutputFormatter ownership, robust length validation with auto-retry). A fourth polish task surfaced during a second Cuando dry-run on 2026-05-12 — see `IMPLEMENTATION_PLAN.md` §Pre-V1 polish §"Parting message with cleanup recipe on abort or dry-run".
 
-**Next:** V1 acceptance — the three polish items the first Windows dry-run surfaced are now resolved. Time for another Cuando dry-run to validate end-to-end behavior before V1 ships.
+**Next task:** Pre-V1 polish — **"Parting message with cleanup recipe on abort or dry-run"** (`IMPLEMENTATION_PLAN.md` §Pre-V1 polish). User-triggered: aborted dry-runs and any non-shipping exits today leave artifacts on disk with no guidance about cleanup. Closes the loop.
 
 ## Task status
 
