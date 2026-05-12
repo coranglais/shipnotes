@@ -4,9 +4,9 @@ This is the living status document for shipnotes. Claude Code updates it after e
 
 ## Current status
 
-**Phase:** V1 complete + Pre-V1 polish in progress. Per-step timing and live subprocess output landed 2026-05-11.
+**Phase:** V1 complete + Pre-V1 polish in progress. Length-limit ownership moved into `OutputFormatter` (2026-05-12).
 
-**Next task:** Pre-V1 polish — **"Move length-limit ownership into OutputFormatter"** (`IMPLEMENTATION_PLAN.md` §Pre-V1 polish). The plan calls for this to land *before* the auto-retry task since the retry path needs the limit to come from the formatter.
+**Next task:** Pre-V1 polish — **"Robust per-locale length validation"** (auto-retry + soft fall-through to human review) per `IMPLEMENTATION_PLAN.md` §Pre-V1 polish. The OutputFormatter ownership refactor that this depended on is now in place.
 
 ## Task status
 
@@ -257,6 +257,115 @@ The existing `runProcess` test for runInShell uses the seam (no real process). T
 - (b) Centralize verbose-stdout logging by adding `Logger? logger` to `runProcess`? *(I recommend yes — minimal API addition, every silent-capture site benefits.)*
 
 If both are fine as proposed, this is "no blockers, ready to implement." I'll wait for your call on (a) and (b) before touching code.
+
+## Pre-V1 polish — Move length-limit ownership into OutputFormatter
+
+**Status:** Done (2026-05-12).
+
+### Implementation notes (2026-05-12)
+
+Followed the recon plan as confirmed. No deviations beyond what the recon flagged.
+
+**Interface and implementation.** `OutputFormatter` gained `int get maxCharsPerLocale;`. `PlayStoreFormatter` declares `int get maxCharsPerLocale => 500;` as a plain getter and uses it in `write`'s budget validation (formerly `config.maxCharsPerLocale`). Did *not* add `targetCharsPerLocale` per the explicit "lean toward wait" recon decision — the 0.85 ratio belongs in the auto-retry task that needs it.
+
+**Config schema migration.** `OutputConfig.maxCharsPerLocale` (field, constructor param, factory line) all removed. New detection at the top of `OutputConfig._fromYaml`: if the input map contains `max_chars_per_locale`, throw `ConfigException` with the migration text confirmed in recon — names the field, names the new owner (`OutputFormatter` / `PlayStoreFormatter declares 500`), tells the user to remove the line. Fires *before* `_Section.ensureNoExtras` so users see a specific message rather than `Unknown key(s): max_chars_per_locale`.
+
+**`GenerateNotesStep`.** Both reads (`inputsFor` line 62, `_buildValues` line 139) now source from the constructed formatter via `formatter.maxCharsPerLocale`. The formatter is constructed early in both `run` and `inputsFor` via `_explicitFormatter ?? _defaultFormatter(context)`. Constructed twice when running (once in `inputsFor` for the hash, once in `run` for the actual work) — fine because construction is cheap; alternative would be a stored field but that complicates the `_explicitFormatter` test seam without real benefit.
+
+**Tests.**
+
+- `test/formatters/play_store_formatter_test.dart`: removed `maxCharsPerLocale` from `makeConfig` helper; over-limit test still passes (uses `'x' * 501` against the formatter's own 500 limit). Added a new test asserting `PlayStoreFormatter().maxCharsPerLocale == 500`.
+- `test/config_test.dart`: removed `max_chars_per_locale: 400` from the valid-config YAML and its assertion; removed `expect(config.output.maxCharsPerLocale, 500)` from the defaults test. Added a new test that an old config with `output.max_chars_per_locale` throws `ConfigException` with the migration message (`contains('max_chars_per_locale')`, `contains('OutputFormatter')`, `path == 'output'`).
+- `test/steps/generate_notes_test.dart`: removed the field from the inline `OutputConfig` literal. Added a new `_BiggerLimitFormatter` (subclass of `PlayStoreFormatter` with `maxCharsPerLocale => 750`) and a test that asserts the rendered prompt contains `Max=750` (and `isNot(contains('Max=500'))`) — confirms the limit is sourced from the formatter, not from a stale config value.
+- Fan-out: removed `maxCharsPerLocale: 500,` from every step-test `OutputConfig` literal (9 step tests + `pipeline_test.dart`).
+- `test/integration/full_pipeline_test.dart`: removed `max_chars_per_locale: 500` from the inline fixture YAML.
+
+**`example/shipnotes.yaml`.** Single line removed.
+
+**DESIGN.md / README.md.** DESIGN.md's OutputFormatter extension-seam paragraph was already added in the earlier docs commit (`e12d02e`) — accurately describes the new architecture without edits. README.md has no per-locale-limit mention; no change needed.
+
+**Cross-repo Cuando reminder (NOT part of this commit).** The Cuando repo's own `shipnotes.yaml` still has `max_chars_per_locale: 500` and will throw the migration error on its next ship run. Remove that line in the Cuando repo before the next Cuando release. Different repo, separate manual step.
+
+All 117 tests pass (114 prior + 3 new: formatter limit, config migration, formatter-as-source-of-limit). `dart analyze` clean. `dart format` clean.
+
+### Recon (2026-05-12)
+
+Surveyed all files the task touches. Nothing structurally blocks the implementation; a few small judgment calls are flagged below for sign-off.
+
+**1. `OutputFormatter` interface** (`lib/src/formatters/output_formatter.dart`). One method today: `write(...)`. Cleanest place for `maxCharsPerLocale` is an abstract `int` getter on the interface — same shape as the plan literally calls for. Sketch:
+
+```dart
+abstract class OutputFormatter {
+  int get maxCharsPerLocale;
+  Future<List<File>> write({
+    required Map<String, String> localeToNotes,
+    required String version,
+    required OutputConfig config,
+  });
+}
+```
+
+**On `targetCharsPerLocale`.** The plan describes it as optional (default `(maxCharsPerLocale * 0.85).round()`). The user's prompt explicitly leans toward *not* adding it now: "this commit should not depend on the auto-retry work, and adding a placeholder that nothing reads yet is loose-end-ish." Agreed. *I will not add `targetCharsPerLocale` in this commit.* The 0.85 ratio belongs in whichever layer needs it — likely the auto-retry task, which can introduce it then either as a getter on the formatter or as a value computed in `GenerateNotesStep` before rendering. Either fits; defer the decision.
+
+**2. `PlayStoreFormatter`** (`lib/src/formatters/play_store_formatter.dart`). Currently uses `config.maxCharsPerLocale` (twice: lines 28 and 31) for budget validation. Constructor takes only `baseDirectory`. The 500 currently lives in *config defaults* (in `OutputConfig._fromYaml`, line 158: `optionalIntWithDefault('max_chars_per_locale', 500)`). After this task the 500 lives in `PlayStoreFormatter` as a getter. **I recommend a plain getter, not a static const field or constructor-injected value:** plain getter is the simplest expression of the contract ("PlayStore's limit is always 500 — it's a Google policy constant, not a configurable knob") and matches the plan's literal spec ("declares `maxCharsPerLocale => 500;` as a hard-coded constant"). If a hypothetical future test wanted to vary it, an override-via-subclass is trivial; constructor injection is over-engineered for V1.
+
+**3. `OutputConfig`** (`lib/src/config.dart`). Currently parses `max_chars_per_locale` at line 158 via `optionalIntWithDefault(..., 500)`; carries it as `final int maxCharsPerLocale` on the class. Unknown-key rejection happens via `_Section.ensureNoExtras()` (lines 516–528) which throws `ConfigException('Unknown key(s): X', path: 'output')` — generic, no migration hint. **The plan asks for a friendly migration message.** Cleanest implementation: at the top of `OutputConfig._fromYaml`, before constructing the `_Section`, check `if (map.containsKey('max_chars_per_locale')) throw ConfigException(...)`. Proposed message:
+
+> `The 'max_chars_per_locale' field has moved out of config — per-locale length limits are now owned by the OutputFormatter (PlayStoreFormatter declares 500). Remove this line from your shipnotes.yaml.`
+
+This precedes generic unknown-key handling so the user sees the named, actionable hint rather than `Unknown key(s): max_chars_per_locale`. After removal, the field is gone from `OutputConfig` entirely (field, constructor param, factory line).
+
+**4. `GenerateNotesStep`** (`lib/src/steps/generate_notes.dart`). Two reads of `config.output.maxCharsPerLocale` today:
+
+- Line 62 in `inputsFor`: it's part of the inputs hash (so config changes invalidate cached state).
+- Line 139 in `_buildValues`: the `max_chars` template value handed to the prompt.
+
+After the change, both need to source from the constructed formatter. The smallest change: construct the formatter *before* building inputs/values, then pass `formatter.maxCharsPerLocale` into both. There's one wrinkle — `inputsFor` is called by the pipeline *before* `run`, and currently doesn't construct the formatter. I'll move the formatter resolution out of `run` into a helper that's also callable from `inputsFor`, or just inline the same resolution logic in both places. Either is fine; I'll pick whichever reads cleanest.
+
+**5. Prompt template** (`lib/src/llm/prompts/release_notes.prompt`). Line 15: `Each locale's notes must be under {{max_chars}} characters total.` `{{max_chars}}` placeholder stays. **Not adding `{{target_chars}}`** per recon item 1 — wait for the auto-retry task.
+
+**6. `example/shipnotes.yaml`.** Line 20: `max_chars_per_locale: 500`. Single line to remove. No other sample-config changes needed. Explicitly confirmed in the fan-out — this *is* a tracked file in the shipnotes repo and gets updated alongside the test fixtures.
+
+**Cross-repo reminder (not part of this commit):** the Cuando repo's own `shipnotes.yaml` still carries `max_chars_per_locale: 500` and will throw a `ConfigException` (with the migration message) on the first ship run after this change lands. Remove that line in the Cuando repo before the next Cuando release. Different repo, separate manual step — flagging here so a future ship doesn't surprise with a config error.
+
+**7. Test files to update.** More than the plan's minimum list — I'll list them all so nothing's missed.
+
+- `test/formatters/play_store_formatter_test.dart`: `makeConfig` helper has `int maxCharsPerLocale = 500` param and passes it to `OutputConfig`. Both removed. Plus add a new test asserting `PlayStoreFormatter().maxCharsPerLocale == 500`. The over-limit-locale test (`makeConfig(maxCharsPerLocale: 500)` at line 83) — the limit no longer comes from `OutputConfig`, so the test needs to either use a formatter with a smaller limit (subclass-override pattern) or use long-enough content that hits 500. I'll do the latter — simpler than introducing a subclass just for tests.
+- `test/config_test.dart`: remove `max_chars_per_locale: 400` from the valid-config YAML (line 44) and the corresponding `expect(config.output.maxCharsPerLocale, 400)` (line 79). Drop the `expect(config.output.maxCharsPerLocale, 500)` from the defaults-applied test (line 132). Add a new test asserting that a YAML with `max_chars_per_locale` set throws `ConfigException` with the migration message.
+- `test/integration/full_pipeline_test.dart` (line 115): remove `max_chars_per_locale: 500` from the inline fixture YAML.
+- `test/pipeline_test.dart` (line 113): remove `maxCharsPerLocale: 500` from the `_makeConfig` literal.
+- `test/steps/{build,collect_commits,commit_and_tag,generate_notes,preflight,human_review,summarize,upload,version_bump}_test.dart`: each constructs an `OutputConfig` with `maxCharsPerLocale: 500`. 9 files, 1 line each. All mechanical.
+- `test/steps/generate_notes_test.dart`: add a new test asserting `Max={{max_chars}}` in the rendered prompt comes from the formatter's `maxCharsPerLocale`, not from config. Easiest way: inject a `PlayStoreFormatter` subclass (anonymous if Dart allows it; otherwise a tiny test class) with `maxCharsPerLocale => 750`; assert the rendered prompt contains `Max=750`. That isolates "where the number came from."
+
+**`OutputFormatter.write`'s `config` param.** The `config: context.config.output` is still needed for `directory`, `filenamePattern`, `formatter`, and `locales`. Only `maxCharsPerLocale` moves out. The `write` signature stays the same.
+
+**Open question / judgment call to confirm before implementation:** the "old config throws" test message. Plan says "ConfigException with a migration message." My proposed text (in recon item 3) names the field, names the new owner (PlayStoreFormatter / OutputFormatter), and says to remove the line. Acceptable, or want different wording?
+
+If the wording is fine, this is "no blockers, ready to implement" for the main task.
+
+### Recon — adjunct: human-review timing (2026-05-12)
+
+Smaller, separate. Plan from the user prompt:
+
+- Add `bool get isInteractive => false;` to `Step` (base, in `lib/src/steps/step.dart`).
+- Override to `true` in `HumanReviewStep`.
+- In `Pipeline`, when `step.isInteractive`, skip the duration — emit just `<== {step_name}` (no `(Xs)`).
+- New `pipeline_test.dart` case: interactive step's end marker has no duration substring.
+
+**Logger surface.** Two options: (a) add a new method `Logger.stepEndInteractive(name)` (no duration); (b) overload — make `stepEnd`'s duration nullable and treat null as "interactive, no duration." Going with (a) — it reads better at the call site (`logger.stepEndInteractive(step.name)` is self-documenting) and keeps the existing `stepEnd(name, elapsed)` signature unchanged. I'll print `<== $name` plain (no `(Xs)`, no `skipped` verb) since neither verb applies — the human took as long as they took, it's not skipped.
+
+No blockers on the adjunct either.
+
+### Commits
+
+Two commits as instructed:
+
+1. `refactor: move length-limit ownership into OutputFormatter` (main task; exact message per plan).
+2. `fix: suppress wall-clock timing on interactive steps` (adjunct).
+
+Order: I'll commit the OutputFormatter refactor first (the larger diff with the test fan-out), then the timing adjunct (small, mostly Pipeline + Logger + one test). They don't depend on each other; this order keeps each diff focused.
+
+Stopping here. Awaiting confirmation on the migration message wording (or any other adjustments to the recon plan) before implementing.
 
 ## Follow-up work
 

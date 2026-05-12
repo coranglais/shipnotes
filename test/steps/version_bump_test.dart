@@ -49,7 +49,6 @@ ShipnotesConfig _config() => const ShipnotesConfig(
       ),
       output: OutputConfig(
         formatter: 'play_store',
-        maxCharsPerLocale: 500,
         directory: 'release_notes/',
         filenamePattern: '{locale}.txt',
         locales: ['en'],

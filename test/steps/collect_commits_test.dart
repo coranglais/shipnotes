@@ -39,7 +39,6 @@ ShipnotesConfig _config({List<String> skipPrefixes = const []}) =>
       ),
       output: const OutputConfig(
         formatter: 'play_store',
-        maxCharsPerLocale: 500,
         directory: 'release_notes/',
         filenamePattern: '{locale}.txt',
         locales: ['en'],

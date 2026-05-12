@@ -8,12 +8,10 @@ import 'package:test/test.dart';
 OutputConfig makeConfig({
   String directory = 'release_notes/v{version}/',
   String filenamePattern = '{locale}.txt',
-  int maxCharsPerLocale = 500,
   List<String> locales = const ['en', 'es'],
 }) {
   return OutputConfig(
     formatter: 'play_store',
-    maxCharsPerLocale: maxCharsPerLocale,
     directory: directory,
     filenamePattern: filenamePattern,
     locales: locales,
@@ -80,7 +78,7 @@ void main() {
           formatter.write(
             localeToNotes: {'en': longNotes},
             version: '1.0.0',
-            config: makeConfig(maxCharsPerLocale: 500),
+            config: makeConfig(),
           ),
           throwsA(
             isA<OutputFormatterException>()
@@ -94,6 +92,10 @@ void main() {
         expect(dir.existsSync(), isFalse);
       },
     );
+
+    test('declares maxCharsPerLocale == 500 (Google Play policy)', () {
+      expect(PlayStoreFormatter().maxCharsPerLocale, 500);
+    });
 
     test('returns the list of files written', () async {
       final files = await formatter.write(

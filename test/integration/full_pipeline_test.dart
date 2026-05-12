@@ -112,7 +112,6 @@ commit_source:
 
 output:
   formatter: play_store
-  max_chars_per_locale: 500
   directory: release_notes/v{version}/
   filename_pattern: "{locale}.txt"
   locales: [en, es]

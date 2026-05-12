@@ -17,6 +17,11 @@ class PlayStoreFormatter implements OutputFormatter {
   PlayStoreFormatter({String? baseDirectory})
       : baseDirectory = baseDirectory ?? Directory.current.path;
 
+  /// Google Play Store's per-locale release-notes limit is 500
+  /// characters. It's a policy constant, not a configurable knob.
+  @override
+  int get maxCharsPerLocale => 500;
+
   @override
   Future<List<File>> write({
     required Map<String, String> localeToNotes,
@@ -25,10 +30,10 @@ class PlayStoreFormatter implements OutputFormatter {
   }) async {
     for (final entry in localeToNotes.entries) {
       final length = entry.value.length;
-      if (length > config.maxCharsPerLocale) {
+      if (length > maxCharsPerLocale) {
         throw OutputFormatterException(
           'Release notes for locale "${entry.key}" are $length '
-          'characters; max is ${config.maxCharsPerLocale}.',
+          'characters; max is $maxCharsPerLocale.',
         );
       }
     }

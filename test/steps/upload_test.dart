@@ -54,7 +54,6 @@ ShipnotesConfig _config({required bool uploadEnabled}) => ShipnotesConfig(
       ),
       output: const OutputConfig(
         formatter: 'play_store',
-        maxCharsPerLocale: 500,
         directory: 'release_notes/',
         filenamePattern: '{locale}.txt',
         locales: ['en'],

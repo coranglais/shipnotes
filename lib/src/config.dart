@@ -123,10 +123,6 @@ class OutputConfig {
 
   final String formatter;
 
-  /// Per-locale character budget for generated release notes.
-  /// Defaults to `500`.
-  final int maxCharsPerLocale;
-
   /// Directory pattern for release note output. `{version}` is
   /// interpolated at write time.
   final String directory;
@@ -140,13 +136,25 @@ class OutputConfig {
 
   const OutputConfig({
     required this.formatter,
-    required this.maxCharsPerLocale,
     required this.directory,
     required this.filenamePattern,
     required this.locales,
   });
 
   static OutputConfig _fromYaml(Map map, String path) {
+    // Per-locale length limits moved out of config and into the
+    // OutputFormatter (PlayStoreFormatter declares 500). Detect old
+    // configs and surface a friendly migration message before the
+    // generic unknown-key handler would do so.
+    if (map.containsKey('max_chars_per_locale')) {
+      throw ConfigException(
+        "The 'max_chars_per_locale' field has moved out of config — "
+        'per-locale length limits are now owned by the OutputFormatter '
+        '(PlayStoreFormatter declares 500). Remove this line from your '
+        'shipnotes.yaml.',
+        path: path,
+      );
+    }
     final s = _Section(map, path);
     final formatter = s.requiredString('formatter');
     if (!validFormatters.contains(formatter)) {
@@ -155,7 +163,6 @@ class OutputConfig {
         path: path,
       );
     }
-    final maxChars = s.optionalIntWithDefault('max_chars_per_locale', 500);
     final directory = s.requiredString('directory');
     final filenamePattern = s.optionalStringWithDefault(
       'filename_pattern',
@@ -165,7 +172,6 @@ class OutputConfig {
     s.ensureNoExtras();
     return OutputConfig(
       formatter: formatter,
-      maxCharsPerLocale: maxChars,
       directory: directory,
       filenamePattern: filenamePattern,
       locales: locales,

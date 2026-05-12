@@ -41,7 +41,6 @@ commit_source:
 
 output:
   formatter: play_store
-  max_chars_per_locale: 400
   directory: notes/
   filename_pattern: "{locale}.md"
   locales: [en, fr]
@@ -76,7 +75,6 @@ pipeline:
       expect(config.commitSource.skipPrefixes, ['chore', 'test']);
       expect(config.commitSource.includeBody, true);
       expect(config.output.formatter, 'play_store');
-      expect(config.output.maxCharsPerLocale, 400);
       expect(config.output.directory, 'notes/');
       expect(config.output.filenamePattern, '{locale}.md');
       expect(config.output.locales, ['en', 'fr']);
@@ -129,7 +127,6 @@ pipeline:
       final config = await ShipnotesConfig.load(configPath);
       expect(config.commitSource.skipPrefixes, isEmpty);
       expect(config.commitSource.includeBody, false);
-      expect(config.output.maxCharsPerLocale, 500);
       expect(config.output.filenamePattern, '{locale}.txt');
       expect(config.llm.model, 'claude-opus-4-7');
       expect(config.llm.maxTokens, 2000);
@@ -299,6 +296,56 @@ pipeline:
                   contains('bogus_formatter'),
                 )
                 .having((e) => e.message, 'message', contains('play_store')),
+          ),
+        );
+      },
+    );
+
+    test(
+      'old config with output.max_chars_per_locale throws migration error',
+      () async {
+        final configPath = await writeConfig('''
+app:
+  name: A
+  description: B
+  audience: C
+
+version_source:
+  type: pubspec
+  path: pubspec.yaml
+
+commit_source:
+  type: git
+
+output:
+  formatter: play_store
+  max_chars_per_locale: 500
+  directory: release_notes/
+  locales: [en]
+
+llm:
+  provider: anthropic
+
+pipeline:
+  build_command: echo build
+  build_output: out.aab
+''');
+
+        await expectLater(
+          ShipnotesConfig.load(configPath),
+          throwsA(
+            isA<ConfigException>()
+                .having(
+                  (e) => e.message,
+                  'message',
+                  contains('max_chars_per_locale'),
+                )
+                .having(
+                  (e) => e.message,
+                  'message',
+                  contains('OutputFormatter'),
+                )
+                .having((e) => e.path, 'path', 'output'),
           ),
         );
       },

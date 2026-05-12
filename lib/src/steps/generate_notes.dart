@@ -53,13 +53,14 @@ class GenerateNotesStep implements Step {
     final shas = ((commitsOut?['commits'] as List?) ?? const [])
         .map((c) => (c as Map)['sha'])
         .toList();
+    final formatter = _explicitFormatter ?? _defaultFormatter(context);
     return {
       'new_version': versionOut?['new_version'],
       'commit_shas': shas,
       'locales': List<String>.from(context.config.output.locales)..sort(),
       'model': context.config.llm.model,
       'max_tokens': context.config.llm.maxTokens,
-      'max_chars_per_locale': context.config.output.maxCharsPerLocale,
+      'max_chars_per_locale': formatter.maxCharsPerLocale,
       'app_name': context.config.app.name,
     };
   }
@@ -80,9 +81,10 @@ class GenerateNotesStep implements Step {
     }
     final commits = ((commitsOut['commits'] as List?) ?? const []).cast<Map>();
 
+    final formatter = _explicitFormatter ?? _defaultFormatter(context);
     final template = _explicitTemplate ??
         await PromptTemplate.loadFromAsset(promptAssetPath);
-    final values = _buildValues(context, versionOut, commits);
+    final values = _buildValues(context, versionOut, commits, formatter);
     final prompt = template.render(values);
 
     final provider = _explicitProvider ?? _defaultProvider(context);
@@ -94,7 +96,6 @@ class GenerateNotesStep implements Step {
 
     final localeToNotes = _parseJsonResponse(response);
 
-    final formatter = _explicitFormatter ?? _defaultFormatter(context);
     final newVersion = versionOut['new_version'] as String;
     final files = await formatter.write(
       localeToNotes: localeToNotes,
@@ -112,6 +113,7 @@ class GenerateNotesStep implements Step {
     StepContext context,
     Map<String, dynamic> versionOut,
     List<Map> commits,
+    OutputFormatter formatter,
   ) {
     final locales = context.config.output.locales;
     final unknown = locales.where((l) => !localeNames.containsKey(l)).toList();
@@ -136,7 +138,7 @@ class GenerateNotesStep implements Step {
       'app_audience': context.config.app.audience,
       'new_version': versionOut['new_version'] as String,
       'previous_version': versionOut['previous_version'] as String,
-      'max_chars': '${context.config.output.maxCharsPerLocale}',
+      'max_chars': '${formatter.maxCharsPerLocale}',
       'locales_human': localesHuman,
       'locales_json': localesJson,
       'commit_list': commitList,

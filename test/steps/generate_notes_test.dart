@@ -11,6 +11,16 @@ import 'package:shipnotes/src/steps/generate_notes.dart';
 import 'package:shipnotes/src/steps/step.dart';
 import 'package:test/test.dart';
 
+/// PlayStoreFormatter override that declares a different
+/// `maxCharsPerLocale`. Used to assert that GenerateNotesStep sources
+/// the limit from the formatter (not from config or hardcoded).
+class _BiggerLimitFormatter extends PlayStoreFormatter {
+  _BiggerLimitFormatter({super.baseDirectory});
+
+  @override
+  int get maxCharsPerLocale => 750;
+}
+
 class _MockLLMProvider implements LLMProvider {
   final String response;
   String? capturedPrompt;
@@ -75,7 +85,6 @@ ShipnotesConfig _config({List<String> locales = const ['en', 'fr']}) =>
       ),
       output: OutputConfig(
         formatter: 'play_store',
-        maxCharsPerLocale: 500,
         directory: 'release_notes/v{version}/',
         filenamePattern: '{locale}.txt',
         locales: locales,
@@ -175,6 +184,37 @@ void main() {
       expect(sent, contains('- untyped commit'));
       expect(mock.capturedModel, 'claude-opus-4-7');
       expect(mock.capturedMaxTokens, 2000);
+    });
+
+    test('max_chars comes from the formatter, not from config', () async {
+      // The injected formatter overrides maxCharsPerLocale to 750. If
+      // GenerateNotesStep sources the limit correctly from the
+      // formatter, the rendered prompt should contain "Max=750"
+      // regardless of any global config value.
+      final mock = _MockLLMProvider(
+        jsonEncode({'en': 'short', 'fr': 'court'}),
+      );
+      final step = GenerateNotesStep(
+        llmProvider: mock,
+        outputFormatter: _BiggerLimitFormatter(baseDirectory: tempDir.path),
+        promptTemplate: PromptTemplate(
+          'Max={{max_chars}}; {{app_name}} {{new_version}} '
+          '{{previous_version}} {{app_description}} {{app_audience}} '
+          '{{locales_human}} {{locales_json}} {{commit_list}}',
+        ),
+      );
+      await step.run(
+        _ctx(
+          config: _config(locales: const ['en', 'fr']),
+          workingDirectory: tempDir.path,
+          commits: const [
+            {'sha': 'a', 'subject': 's', 'type': 'feat'},
+          ],
+        ),
+      );
+      final sent = mock.capturedPrompt!;
+      expect(sent, contains('Max=750'));
+      expect(sent, isNot(contains('Max=500')));
     });
 
     test('successful JSON response writes one file per locale', () async {
