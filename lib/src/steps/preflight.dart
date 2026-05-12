@@ -19,7 +19,7 @@ typedef GitignorePrompt = Future<bool> Function(String question);
 /// The `.shipnotes/` gitignore soft check is skipped when any hard
 /// check has already failed — no point prompting the user when the
 /// release is about to abort anyway.
-class PreflightStep implements Step {
+class PreflightStep extends Step {
   /// Test override for silent-capture subprocess calls (git, dart
   /// analyze, dart format). When null, production code routes through
   /// `runProcess` with the current step's logger so `--verbose` debug

@@ -9,7 +9,7 @@ export '../util/run_process.dart' show ProcessRunner;
 /// single release commit, annotated tag, and pushes with
 /// `--follow-tags`. Coupled intentionally per DESIGN.md §The release
 /// pipeline: a half-pushed release is worse than a failed one.
-class CommitAndTagStep implements Step {
+class CommitAndTagStep extends Step {
   /// Optional test override. When null, production code routes through
   /// `runProcess` with the current step's logger so `--verbose` debug
   /// logging happens automatically.

@@ -12,7 +12,7 @@ export '../util/run_process.dart' show ProcessRunner;
 /// default streams the build's stdout/stderr to the parent process so
 /// long Flutter builds aren't mistaken for hangs; tests can inject a
 /// silent-capture override and the streaming branch is bypassed.
-class BuildStep implements Step {
+class BuildStep extends Step {
   /// Optional test override. When null, production code routes through
   /// `runProcessStreaming` so build output is visible live.
   final proc.ProcessRunner? _runProcessOverride;

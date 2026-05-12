@@ -5,7 +5,7 @@ import 'step.dart';
 /// the build step. When enabled, logs the V2-forthcoming message
 /// with a link to the Android Publisher API. Either way, succeeds
 /// and reports that manual action is required.
-class UploadStep implements Step {
+class UploadStep extends Step {
   @override
   String get name => 'upload';
 

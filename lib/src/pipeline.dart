@@ -69,7 +69,11 @@ class Pipeline {
         step.number,
       );
       previousOutputs[step.name] = outputs;
-      logger.stepEnd(step.name, DateTime.now().difference(start));
+      if (step.isInteractive) {
+        logger.stepEndInteractive(step.name);
+      } else {
+        logger.stepEnd(step.name, DateTime.now().difference(start));
+      }
     }
 
     return PipelineResult(

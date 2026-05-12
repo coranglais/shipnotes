@@ -12,7 +12,7 @@ import 'step.dart';
 /// Step 4 — renders the release-notes prompt, calls the LLM, parses
 /// the locale-keyed JSON response, writes one file per locale via the
 /// [OutputFormatter].
-class GenerateNotesStep implements Step {
+class GenerateNotesStep extends Step {
   /// Path to the prompt asset within the shipnotes package.
   static const promptAssetPath = 'lib/src/llm/prompts/release_notes.prompt';
 

@@ -87,6 +87,14 @@ class Logger {
     _sink.writeln(_color('<== $name skipped', _dim));
   }
 
+  /// Prints a step-end marker for an interactive (human-in-the-loop)
+  /// step. Always shown. No duration — wall-clock on interactive
+  /// steps measures how long the human took to respond, which is
+  /// noise, not signal.
+  void stepEndInteractive(String name) {
+    _sink.writeln(_color('<== $name', _dim));
+  }
+
   /// Prints a green check + message. Always shown.
   void success(String message) {
     _sink.writeln(_color('  \u2713 $message', _green));

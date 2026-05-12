@@ -12,7 +12,7 @@ import 'step.dart';
 /// invoke `SummarizeStep.run` directly against whatever
 /// previousOutputs the Pipeline produced before the failure. See
 /// PROGRESS.md for the deferred behavior.
-class SummarizeStep implements Step {
+class SummarizeStep extends Step {
   @override
   String get name => 'summarize';
 

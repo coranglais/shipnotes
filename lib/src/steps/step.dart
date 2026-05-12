@@ -19,6 +19,12 @@ abstract class Step {
   String get name;
   int get number;
 
+  /// Whether this step blocks on human input. Interactive steps have
+  /// their wall-clock duration suppressed in the pipeline's `<==` end
+  /// marker — measuring how long a human took to make tea is noise,
+  /// not signal. Defaults to `false`.
+  bool get isInteractive => false;
+
   Map<String, Object?> inputsFor(StepContext context) => const {};
 
   Future<Map<String, dynamic>> run(StepContext context);

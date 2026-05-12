@@ -4,7 +4,7 @@ This is the living status document for shipnotes. Claude Code updates it after e
 
 ## Current status
 
-**Phase:** V1 complete + Pre-V1 polish in progress. Length-limit ownership moved into `OutputFormatter` (2026-05-12).
+**Phase:** V1 complete + Pre-V1 polish in progress. Length-limit ownership moved into `OutputFormatter` and interactive-step timing fix landed (both 2026-05-12).
 
 **Next task:** Pre-V1 polish — **"Robust per-locale length validation"** (auto-retry + soft fall-through to human review) per `IMPLEMENTATION_PLAN.md` §Pre-V1 polish. The OutputFormatter ownership refactor that this depended on is now in place.
 
@@ -342,6 +342,24 @@ After the change, both need to source from the constructed formatter. The smalle
 **Open question / judgment call to confirm before implementation:** the "old config throws" test message. Plan says "ConfigException with a migration message." My proposed text (in recon item 3) names the field, names the new owner (PlayStoreFormatter / OutputFormatter), and says to remove the line. Acceptable, or want different wording?
 
 If the wording is fine, this is "no blockers, ready to implement" for the main task.
+
+## Pre-V1 polish — Adjunct: suppress wall-clock timing on interactive steps
+
+**Status:** Done (2026-05-12). Bundled into a separate commit per the user's instruction.
+
+### Implementation notes (2026-05-12)
+
+Followed the recon plan. One small structural change came up during implementation: `Step` had a default body for `inputsFor` and (after adding) for `isInteractive`, but all concrete step classes used `implements Step`. In Dart, `implements` requires explicit implementations even for members the parent declares concretely — so the new default `isInteractive => false` didn't carry through, and the analyzer flagged 8 missing implementations.
+
+**Decision:** switched every concrete step class (and `_FakeStep` in `pipeline_test.dart`) from `implements Step` to `extends Step`. This is the natural OOP shape: `Step` is an abstract base with default behavior for non-essential members; subclasses inherit those defaults and override what they need. The alternative — adding 8 boilerplate `bool get isInteractive => false` lines — duplicates a non-decision at every site. One-word change in 10 files; constructors weren't affected (Step has no parameters); no test impact.
+
+**`Logger.stepEndInteractive(name)`** prints `<== $name` (dim, no `(Xs)` suffix, no `skipped` verb). `Pipeline` checks `step.isInteractive` after a successful `run` and dispatches to `stepEndInteractive` instead of `stepEnd(name, duration)`. The skip path is unchanged — skip means "didn't run at all," which is orthogonal to interactivity.
+
+**`HumanReviewStep` overrides `isInteractive => true`.** Only step in V1 that does. Future interactive steps (none planned) would override the same way.
+
+**Tests.** New `pipeline_test.dart` case `'interactive step end marker has no duration suffix'` constructs a `_FakeStep` with `isInteractive: true`, runs it, asserts the buffered logger output contains `<== human_pause` but does NOT match `<== human_pause (\d` (the duration pattern). Existing `_FakeStep` constructor took an `isInteractive` named param with default false; no impact on existing tests.
+
+All 118 tests pass (117 from main commit + 1 interactive marker test). `dart analyze` clean. `dart format` clean.
 
 ### Recon — adjunct: human-review timing (2026-05-12)
 

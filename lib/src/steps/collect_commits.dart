@@ -5,7 +5,7 @@ import 'step.dart';
 /// Step 3 — finds the previous release tag, collects every commit
 /// since, filters by `skip_prefixes`. Warns but does not fail if zero
 /// commits survive filtering.
-class CollectCommitsStep implements Step {
+class CollectCommitsStep extends Step {
   final CommitSource? _explicitSource;
 
   CollectCommitsStep({CommitSource? commitSource})

@@ -7,7 +7,7 @@ import 'step.dart';
 /// Step 2 — reads the current version, applies the bump requested via
 /// [StepOptions.versionBump], writes it back. Does **not** commit —
 /// commit happens in step 6.
-class VersionBumpStep implements Step {
+class VersionBumpStep extends Step {
   /// Optional override; when null a [VersionSource] is constructed from
   /// `config.versionSource` at run time.
   final VersionSource? _explicitSource;

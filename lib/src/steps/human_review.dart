@@ -19,7 +19,7 @@ typedef EditorRunner = Future<void> Function(String editor, String path);
 /// (see [inputsFor]). The plan's "review pause" semantics require it:
 /// the user must confirm each release, even on a re-run where
 /// everything else is idempotent.
-class HumanReviewStep implements Step {
+class HumanReviewStep extends Step {
   final ReviewPrompt? _explicitPrompt;
   final EditorRunner? _explicitEditor;
   final Map<String, String> _environment;
@@ -37,6 +37,9 @@ class HumanReviewStep implements Step {
 
   @override
   int get number => 5;
+
+  @override
+  bool get isInteractive => true;
 
   @override
   Map<String, Object?> inputsFor(StepContext context) => {

@@ -73,11 +73,13 @@ class _BufferSink implements IOSink {
   Future<void> get done => Future.value();
 }
 
-class _FakeStep implements Step {
+class _FakeStep extends Step {
   @override
   final String name;
   @override
   final int number;
+  @override
+  final bool isInteractive;
   final Future<Map<String, dynamic>> Function(StepContext) runFn;
   final Map<String, Object?> Function(StepContext)? inputsFn;
   int runCount = 0;
@@ -87,6 +89,7 @@ class _FakeStep implements Step {
     required this.number,
     required this.runFn,
     this.inputsFn,
+    this.isInteractive = false,
   });
 
   @override
@@ -355,6 +358,39 @@ void main() {
         reason: 'pipeline should emit a timed end marker after the step runs',
       );
     });
+
+    test(
+      'interactive step end marker has no duration suffix',
+      () async {
+        final sink = _BufferSink();
+        final inspectableLogger = Logger(
+          level: LogLevel.info,
+          sink: sink,
+          errorSink: _NullSink(),
+        );
+        final step = _FakeStep(
+          name: 'human_pause',
+          number: 1,
+          isInteractive: true,
+          runFn: (_) async => const {},
+        );
+        final pipeline = Pipeline(
+          [step],
+          config,
+          inspectableLogger,
+          workingDirectory: tempDir.path,
+        );
+        await pipeline.run(options: const StepOptions());
+        expect(sink.output, contains('==> human_pause'));
+        expect(sink.output, contains('<== human_pause'));
+        expect(
+          sink.output,
+          isNot(matches(RegExp(r'<== human_pause \(\d'))),
+          reason:
+              'interactive steps should not include (Xs) wall-clock duration',
+        );
+      },
+    );
 
     test('emits a <== step_name skipped marker on the skip path', () async {
       // First run populates state.
