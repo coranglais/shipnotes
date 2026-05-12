@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:args/args.dart';
 import 'package:shipnotes/shipnotes.dart';
+import 'package:shipnotes/src/cleanup_recipe.dart';
 import 'package:shipnotes/src/steps/build.dart';
 import 'package:shipnotes/src/steps/collect_commits.dart';
 import 'package:shipnotes/src/steps/commit_and_tag.dart';
@@ -140,9 +141,35 @@ Future<void> main(List<String> argv) async {
       workingDirectory: workingDirectory,
     );
     await pipeline.run(options: options);
+    if (options.dryRun) {
+      _printParting(
+        logger,
+        workingDirectory,
+        'Dry run complete. No commits made.',
+      );
+    }
     exit(0);
   } catch (e) {
     logger.error('$e');
+    _printParting(
+      logger,
+      workingDirectory,
+      'Pipeline aborted: $e',
+    );
     exit(1);
   }
+}
+
+/// Prints a parting message describing what was written but not
+/// committed and offering a resume/discard recipe. No-op when there
+/// are no artifacts to surface (e.g., preflight failed before any
+/// step wrote state, or a real ship completed cleanly).
+void _printParting(Logger logger, String workingDirectory, String context) {
+  final message = buildPartingMessage(
+    workingDirectory: workingDirectory,
+    exitContext: context,
+  );
+  if (!message.hasArtifacts) return;
+  logger.info('');
+  logger.info(message.render());
 }
