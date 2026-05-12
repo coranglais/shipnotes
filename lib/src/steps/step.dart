@@ -66,11 +66,20 @@ class StepOptions {
   final bool skipConfirmation;
   final VersionBump versionBump;
 
+  /// When true, suppresses the hard safety check in `HumanReviewStep`
+  /// that aborts if any locale is still over the formatter's
+  /// `maxCharsPerLocale` after retries and review. Off by default. The
+  /// LLM retry path is independent of this flag — retries always run;
+  /// the flag only controls what happens when retries don't converge
+  /// and the user confirms over-limit content anyway.
+  final bool allowOverLimit;
+
   const StepOptions({
     this.force = false,
     this.forceFromStep,
     this.dryRun = false,
     this.skipConfirmation = false,
     this.versionBump = VersionBump.patch,
+    this.allowOverLimit = false,
   });
 }

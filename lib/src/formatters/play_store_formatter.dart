@@ -9,7 +9,7 @@ import 'output_formatter.dart';
 /// locale to `release_notes/v{version}/{locale}.txt` (by default),
 /// validating per-locale character budget first so no files are
 /// written if any locale is over-budget.
-class PlayStoreFormatter implements OutputFormatter {
+class PlayStoreFormatter extends OutputFormatter {
   /// Directory against which `config.directory` is resolved when it's
   /// a relative path. Defaults to the current working directory.
   final String baseDirectory;
@@ -27,14 +27,17 @@ class PlayStoreFormatter implements OutputFormatter {
     required Map<String, String> localeToNotes,
     required String version,
     required OutputConfig config,
+    bool allowOverLimit = false,
   }) async {
-    for (final entry in localeToNotes.entries) {
-      final length = entry.value.length;
-      if (length > maxCharsPerLocale) {
-        throw OutputFormatterException(
-          'Release notes for locale "${entry.key}" are $length '
-          'characters; max is $maxCharsPerLocale.',
-        );
+    if (!allowOverLimit) {
+      for (final entry in localeToNotes.entries) {
+        final length = entry.value.length;
+        if (length > maxCharsPerLocale) {
+          throw OutputFormatterException(
+            'Release notes for locale "${entry.key}" are $length '
+            'characters; max is $maxCharsPerLocale.',
+          );
+        }
       }
     }
 

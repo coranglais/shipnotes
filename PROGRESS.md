@@ -4,9 +4,9 @@ This is the living status document for shipnotes. Claude Code updates it after e
 
 ## Current status
 
-**Phase:** V1 complete + Pre-V1 polish in progress. Length-limit ownership moved into `OutputFormatter` and interactive-step timing fix landed (both 2026-05-12).
+**Phase:** V1 complete + Pre-V1 polish complete. All three Pre-V1 polish tasks have landed. Robust per-locale length validation (auto-retry + soft fall-through + `--allow-over-limit`) landed 2026-05-12.
 
-**Next task:** Pre-V1 polish — **"Robust per-locale length validation"** (auto-retry + soft fall-through to human review) per `IMPLEMENTATION_PLAN.md` §Pre-V1 polish. The OutputFormatter ownership refactor that this depended on is now in place.
+**Next:** V1 acceptance — the three polish items the first Windows dry-run surfaced are now resolved. Time for another Cuando dry-run to validate end-to-end behavior before V1 ships.
 
 ## Task status
 
@@ -384,6 +384,124 @@ Two commits as instructed:
 Order: I'll commit the OutputFormatter refactor first (the larger diff with the test fan-out), then the timing adjunct (small, mostly Pipeline + Logger + one test). They don't depend on each other; this order keeps each diff focused.
 
 Stopping here. Awaiting confirmation on the migration message wording (or any other adjustments to the recon plan) before implementing.
+
+## Pre-V1 polish — Robust per-locale length validation
+
+**Status:** Done (2026-05-12).
+
+### Implementation notes (2026-05-12)
+
+Followed the recon plan as confirmed. No behavioral deviations from the recon decisions. One structural adjustment surfaced during analyze (same pattern as the previous task): `PlayStoreFormatter implements OutputFormatter` didn't carry through the new default `targetCharsPerLocale` getter; switched to `extends OutputFormatter` — single-word change in one file.
+
+**Prompt template.** `release_notes.prompt` now has both `{{target_chars}}` and `{{max_chars}}` placeholders. Added a length-budget section with target-vs-max framing ("Aim for {{target_chars}}; never exceed {{max_chars}}"), Romance-language verbosity guidance (15-25% longer than English; compress aggressively in fr/es/it/pt/ca), and a compression-techniques bullet list (combine related items; drop info-free adjectives; verbs over noun phrases).
+
+**OutputFormatter / PlayStoreFormatter.** `OutputFormatter` gained an abstract `maxCharsPerLocale` (was already there) plus a concrete `int get targetCharsPerLocale => (maxCharsPerLocale * 0.85).round();` default with a doc comment capturing the rationale (target is headroom; max is the contract). `write` got an `allowOverLimit` named param (default false). `PlayStoreFormatter` inherits the default target (425 = 85% of 500), guards its existing throw behind `if (!allowOverLimit)`. `extends OutputFormatter` instead of `implements`.
+
+**StepOptions.** New `allowOverLimit` field (default false), wired through `bin/shipnotes.dart` via a new `--allow-over-limit` flag.
+
+**`GenerateNotesStep`.** Retry loop after the initial LLM call: `_maxRetries = 2` (1 initial + 2 retries = 3 total LLM calls per the locked-in math). Each retry constructs an inline retry prompt (`_buildRetryPrompt`) naming the over-limit locales and their actual/max counts, asks for shortened versions of ONLY those locales, and merges them into the running result map. Locales already within budget stay untouched. If retries don't converge, the step still writes files via `formatter.write(allowOverLimit: true)` — the hard safety check moves up to `HumanReviewStep`. New output keys: `max_chars_per_locale` (int, for HumanReview's re-check) and `over_limit_locales` (list of `{locale, actual, max}` maps). Retries log at info level: `'  Retry 1/2: shortening fr (612 > 500)'`. Final over-limit state logs at warn level.
+
+**`HumanReviewStep`.** Reads `over_limit_locales` and `max_chars_per_locale` from `generate_notes` output. If non-empty over-limit list, surfaces a `logger.warn` line before the editor prompt: `'Locales over length limit: fr (612/500), ca (528/500). Edit before continuing.'` After the user confirms "yes" (or in the `--skip-confirmation` branch), `_enforceLengthBudget` re-reads each on-disk file and counts characters. If any are still over and `--allow-over-limit` is false, throws `HumanReviewAborted` with a message naming the offending locales and pointing at the override flag. If `--allow-over-limit` is set, logs a warn and proceeds. This honors user edits made via `$EDITOR` between the warning and the confirmation.
+
+**Mock infrastructure.** Both `_MockLLMProvider` implementations (in `generate_notes_test.dart` and `full_pipeline_test.dart`) gained a `.sequenced(List<String>)` named constructor that returns successive responses on successive `complete` calls and falls back to the last response if the list runs out. The `generate_notes_test.dart` mock additionally records all captured prompts (not just the latest) so retry-prompt content can be asserted. Existing test call sites untouched.
+
+**Tests.**
+
+- `test/steps/generate_notes_test.dart`: 4 new cases — first-attempt-within-budget (no retry, no over_limit_locales); one-locale-over-limit retry converges on the second attempt (verifies retry prompt names the locale + actual + max, callCount == 2, final fr.txt is the shortened version); all-3-attempts-fail soft fall-through (verifies callCount == 3, over_limit_locales populated, files still written); `target_chars` rendered alongside `max_chars` (verifies the 0.85 default → 425 for max=500).
+- `test/steps/human_review_test.dart`: 5 new cases — over_limit_locales surfaced as warning before the editor prompt; aborts after confirmation if the on-disk file is still over (error message names the limit and `--allow-over-limit`); `--allow-over-limit` bypasses the post-confirmation check; user-edits-to-within-budget pass (file shorter than limit even though `over_limit_locales` was non-empty from generate-notes); `--skip-confirmation` still enforces the budget against on-disk files (CI/automated runs don't silently ship over-limit content).
+- `test/integration/full_pipeline_test.dart`: extended the existing fixture with sequenced LLM responses — first response has `es` at 600 chars (over the 500 limit), retry returns a within-budget `es`. New assertions: `mockProvider.callCount == 2`, `over_limit_locales` is empty after retries converge, final `es.txt` is the retry's content and ≤ 500 chars. Same pipeline asserts the V1 acceptance contract still passes.
+
+**Cross-repo (Cuando).** No `shipnotes.yaml` changes needed — `--allow-over-limit` is CLI-only.
+
+All 127 tests pass (118 prior + 4 new generate_notes + 5 new human_review). `dart analyze` clean. `dart format` clean.
+
+### Recon (2026-05-12)
+
+Surveyed every piece. Findings below. A couple of small judgment calls listed at the end; otherwise no blockers.
+
+**1. LLM response flow in `GenerateNotesStep`.** `LLMProvider.complete` returns a raw `String`. `generate_notes.dart` line 97 calls `_parseJsonResponse` which strips fences, decodes JSON, validates value types, and returns `Map<String, String>` keyed by locale. The natural insertion point for the over-limit check + retry is **between `_parseJsonResponse` and `formatter.write`** (currently lines 97–100): after parse, count chars per locale, identify the over-limit set, retry up to N times if any exist, then hand the (possibly partially-shortened) map to the formatter.
+
+**2. Prompt template structure.** `release_notes.prompt` uses `{{name}}` placeholders rendered by `PromptTemplate.render(values)`. `render` throws on any unrendered placeholder, so adding `{{target_chars}}` means I must thread that value in. I'll **add `{{target_chars}}` as a second placeholder** — the prose change is "Aim for {{target_chars}} characters; never exceed {{max_chars}}", and having two distinct numbers is exactly what the target/max framing means. Single-placeholder framing ("aim well under {{max_chars}}") would dilute the signal.
+
+**Where does `target_chars` come from?** Per recon item from the previous task, deferred to here. I recommend **`OutputFormatter.targetCharsPerLocale` with a default of `(maxCharsPerLocale * 0.85).round()` in the interface**, so `PlayStoreFormatter` doesn't need to override unless it wants to (it doesn't — 425 is fine as the target for a 500 max). This puts the 0.85 ratio in the most architecturally honest place: it's a formatter-policy concern (e.g., a future App Store formatter with a 4000 max might want a different ratio because Apple's UI doesn't truncate as aggressively). Document the rationale in a doc comment on the getter.
+
+**3. Retry prompt shape.** I'll inline the retry prompt **in code, not as a separate `.prompt` file.** Rationale: it's short, dynamic (the over-limit locales and counts change per attempt), and reads better at the call site than a template with three placeholders. A separate `.prompt` file would also be a second asset to deal with for the eventual AOT-compiled distribution. Sketch:
+
+```
+Your previous response had these locales over the {max_chars}-character limit:
+{locales_with_counts}     # e.g., "  fr: 612 (over by 112)\n  ca: 528 (over by 28)"
+
+Return a JSON object with shortened versions of ONLY those locales (do not
+include the locales that were already within budget). The shortened versions
+must be under {max_chars} characters each. Keep the same release-notes
+content; just compress aggressively. Output the JSON object with no preamble
+and no markdown fences.
+```
+
+The follow-up call is a fresh prompt to `LLMProvider.complete` — Anthropic's API is single-message in/out, so there's no conversational state to thread; each retry sends the full context.
+
+**4. Formatter validation today.** `PlayStoreFormatter.write` (lines 31–39) hard-fails with `OutputFormatterException` if any locale exceeds `maxCharsPerLocale`. The plan asks: hard validation stays as the *default*, but is gated by `--allow-over-limit`. The cleanest place: add an `allowOverLimit` bool param to `OutputFormatter.write`. When true, log a warning and continue; when false, throw as today. `GenerateNotesStep` passes `context.options.allowOverLimit` through. Steps thread the override naturally; no changes to formatter constructor needed.
+
+**5. `HumanReviewStep`.** Reads `previousOutputs['generate_notes']['files_written']` (line 63–64) — a `List<String>` of file paths. Adding `over_limit_locales` to `generate_notes`'s output is the natural channel. `HumanReviewStep` reads it (default to empty list), and if non-empty, prints a prominent warning **before** the editor prompt. Shape:
+
+```
+Generated release notes:
+  release_notes/v0.1.1+2/en.txt
+  release_notes/v0.1.1+2/fr.txt     # ← will list both
+
+⚠ Locales over length limit: fr (612/500), ca (528/500). Edit before continuing.
+```
+
+Use `logger.warn` for the warning — it goes to stderr with yellow color (existing convention).
+
+**Step outputs are the right channel.** `previousOutputs` is the existing inter-step communication mechanism; no need for shared context state. The format I'll use: `over_limit_locales: [{"locale": "fr", "actual": 612, "max": 500}, ...]` — preserves the per-locale numbers so the human-review warning can include them.
+
+**6. `--allow-over-limit` flag wiring.** CLI flags live in `bin/shipnotes.dart` via `package:args`. Adding the flag: one `addFlag` line, one `StepOptions(allowOverLimit: ...)` field set in `main()`. `StepOptions` itself (`lib/src/steps/step.dart` line 57) needs the new field. Off by default; flows through `context.options.allowOverLimit` to `GenerateNotesStep` (which passes it to `formatter.write`) and is independent of the retry path (retries always run; the flag only affects what happens if all 3 retries still leave a locale over-limit).
+
+**7. Logging level for retries.** `Logger.info` is correct. Existing convention: subprocess output → `debug`; user-visible step progress → `info`; soft problems → `warn`. Each retry is "we're doing something the user should know about but it's not a problem" → `info`. Sketch: `'  Retry 1/2: shortening fr (612 > 500), ca (528 > 500)'`. Match the indentation other in-step messages use (two-space prefix).
+
+**8. LLM mock — sequenced responses.** `_MockLLMProvider` in `test/integration/full_pipeline_test.dart` (lines 28–39) currently returns a single fixed `response` regardless of how many times `complete` is called. Needs extension to support a sequence of responses — easiest path: change `_MockLLMProvider` to accept a `List<String>` of responses and pop from the front on each call. (Falls back to the last response if the list runs out, matching "retried more times than I told it to" defensively.) Same change in `test/steps/generate_notes_test.dart`'s `_MockLLMProvider` (a near-duplicate of the integration one). Both mocks are 12-line classes; adding a second constructor or a `sequenced` named factory keeps existing tests untouched.
+
+**No new user-facing config.** `--allow-over-limit` is CLI-only. The retry count (3) is a code constant, not config — V1 won't expose it. The 0.85 target ratio is in the formatter interface, not in `shipnotes.yaml`. **Cuando's `shipnotes.yaml` does not need updating for this task.** (The pre-existing `max_chars_per_locale` cleanup from the previous task still stands.)
+
+**Architectural shape (assembled).**
+
+```dart
+// generate_notes.dart, new flow after _parseJsonResponse:
+var localeToNotes = _parseJsonResponse(response);
+final overLimit = _findOverLimit(localeToNotes, formatter.maxCharsPerLocale);
+final maxRetries = 2; // initial + 2 retries = 3 attempts total
+for (var attempt = 1; attempt <= maxRetries && overLimit.isNotEmpty; attempt++) {
+  context.logger.info('  Retry $attempt/$maxRetries: shortening ${overLimit.map(...).join(", ")}');
+  final shortened = await _retryShorten(provider, context, formatter, overLimit, localeToNotes);
+  localeToNotes = {...localeToNotes, ...shortened};
+  overLimit = _findOverLimit(localeToNotes, formatter.maxCharsPerLocale);
+}
+
+// Soft fall-through: write files regardless; record over_limit_locales.
+final files = await formatter.write(
+  localeToNotes: localeToNotes,
+  version: newVersion,
+  config: context.config.output,
+  allowOverLimit: overLimit.isNotEmpty || context.options.allowOverLimit,
+);
+
+return {
+  'files_written': files.map((f) => f.path).toList(),
+  'locale_count': localeToNotes.length,
+  'over_limit_locales': overLimit.map((e) => {...}).toList(),
+};
+```
+
+**Open questions / judgment calls before implementation:**
+
+- (a) **`targetCharsPerLocale` lives on `OutputFormatter`** (default `(maxCharsPerLocale * 0.85).round()`)? *(I recommend yes — this is the loose end deferred from the prior task; the interface is the most honest home.)*
+- (b) **Retry count: 3 total (1 initial + 2 retries)** per the plan literally. Just confirming the math — "up to 3 attempts" = initial + 2 retries, not initial + 3 retries.
+- (c) **Retry prompt is inline in code, not a separate `.prompt` file**? *(I recommend yes — short, dynamic content; one fewer asset to package later.)*
+- (d) **`allowOverLimit` is on `StepOptions` and threaded into `OutputFormatter.write`**? *(I recommend yes — matches the existing flag-threading pattern. Alternative: a constructor param on the formatter. The options-based design lets the same formatter instance handle either mode based on the run's intent.)*
+- (e) **Wording for the warning line** — `⚠ Locales over length limit: fr (612/500), ca (528/500). Edit before continuing.` — using the warning glyph in non-color terminals could be ugly; happy to drop it (just `Locales over length limit: ...`) if you'd prefer. The `logger.warn` channel already prefixes with `warning:` and yellows the line.
+
+If everything above looks right, this is "no blockers, ready to implement." Awaiting confirmation on (a)–(e) before touching code.
 
 ## Follow-up work
 

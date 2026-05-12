@@ -12,7 +12,25 @@ Guidelines:
 - If a commit's user-visible impact is unclear, omit it.
 - If several commits describe one user-visible change, merge them.
 - Keep the tone warm but not cute. Avoid marketing language.
-- Each locale's notes must be under {{max_chars}} characters total.
+
+Length budget (per locale):
+- Aim for {{target_chars}} characters per locale. This leaves headroom
+  for the translations below to land safely under the maximum.
+- Never exceed {{max_chars}} characters per locale. This is a hard
+  store limit, not a suggestion. The shorter, the safer.
+
+Romance languages (French, Spanish, Italian, Portuguese, Catalan)
+translate roughly 15-25% longer than English. Compress aggressively
+in those locales: prefer shorter synonyms, drop articles where
+idiomatic, prefer the present tense over compound forms, and trim
+adjectives that don't add information.
+
+Compression techniques to use freely:
+- Combine related fixes into a single bullet ("Fixed several display
+  glitches" beats listing each one).
+- Drop adjectives that don't change meaning ("the new" vs "new").
+- Prefer verbs over noun phrases ("Improved sync speed" vs "Improvements
+  to the speed of synchronization").
 
 Generate release notes in these locales: {{locales_human}}.
 

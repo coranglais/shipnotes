@@ -12,9 +12,23 @@ import 'step.dart';
 /// Step 4 — renders the release-notes prompt, calls the LLM, parses
 /// the locale-keyed JSON response, writes one file per locale via the
 /// [OutputFormatter].
+///
+/// The LLM occasionally returns notes that exceed the formatter's
+/// per-locale length limit (French and other Romance languages are
+/// the recurring offenders — they translate 15-25% longer than
+/// English). When that happens, this step retries up to [_maxRetries]
+/// times, asking the LLM to shorten only the locales that are still
+/// over budget. If retries don't converge, the files are written
+/// anyway in soft mode and the over-limit locales are emitted in the
+/// step's output so `HumanReviewStep` can surface them to the user.
 class GenerateNotesStep extends Step {
   /// Path to the prompt asset within the shipnotes package.
   static const promptAssetPath = 'lib/src/llm/prompts/release_notes.prompt';
+
+  /// Maximum number of *retry* attempts after the initial call. With
+  /// `_maxRetries = 2`, the total budget is 1 initial + 2 retries = 3
+  /// LLM calls.
+  static const _maxRetries = 2;
 
   /// Map of ISO locale codes to their human-readable language names.
   /// Lives at the top of this file per the plan. Unknown codes in a
@@ -94,19 +108,97 @@ class GenerateNotesStep extends Step {
       model: context.config.llm.model,
     );
 
-    final localeToNotes = _parseJsonResponse(response);
+    var localeToNotes = _parseJsonResponse(response);
+    final maxChars = formatter.maxCharsPerLocale;
+    var overLimit = _findOverLimit(localeToNotes, maxChars);
+
+    for (var attempt = 1;
+        attempt <= _maxRetries && overLimit.isNotEmpty;
+        attempt++) {
+      final summary = overLimit
+          .map((e) => '${e.locale} (${e.actual} > ${e.max})')
+          .join(', ');
+      context.logger.info(
+        '  Retry $attempt/$_maxRetries: shortening $summary',
+      );
+      final retryPrompt = _buildRetryPrompt(overLimit, maxChars);
+      final retryResponse = await provider.complete(
+        prompt: retryPrompt,
+        maxTokens: context.config.llm.maxTokens,
+        model: context.config.llm.model,
+      );
+      final shortened = _parseJsonResponse(retryResponse);
+      localeToNotes = {...localeToNotes, ...shortened};
+      overLimit = _findOverLimit(localeToNotes, maxChars);
+    }
+
+    if (overLimit.isNotEmpty) {
+      final summary =
+          overLimit.map((e) => '${e.locale} (${e.actual}/${e.max})').join(', ');
+      context.logger.warn(
+        'Retries did not converge; writing over-limit content for '
+        'review: $summary',
+      );
+    }
 
     final newVersion = versionOut['new_version'] as String;
     final files = await formatter.write(
       localeToNotes: localeToNotes,
       version: newVersion,
       config: context.config.output,
+      // Always soft-write at this stage — the hard check moves up the
+      // stack to HumanReviewStep, which re-reads files from disk (so
+      // user edits via $EDITOR are honored) and respects
+      // --allow-over-limit.
+      allowOverLimit: true,
     );
 
     return {
       'files_written': files.map((f) => f.path).toList(),
       'locale_count': localeToNotes.length,
+      'max_chars_per_locale': maxChars,
+      'over_limit_locales': overLimit
+          .map((e) => {
+                'locale': e.locale,
+                'actual': e.actual,
+                'max': e.max,
+              })
+          .toList(),
     };
+  }
+
+  static List<_OverLimit> _findOverLimit(
+    Map<String, String> localeToNotes,
+    int maxChars,
+  ) {
+    final result = <_OverLimit>[];
+    for (final entry in localeToNotes.entries) {
+      final length = entry.value.length;
+      if (length > maxChars) {
+        result.add(_OverLimit(entry.key, length, maxChars));
+      }
+    }
+    return result;
+  }
+
+  /// Builds the follow-up prompt for over-limit locales. Inline rather
+  /// than a separate `.prompt` file: the prose is short and the
+  /// content is per-call dynamic.
+  static String _buildRetryPrompt(List<_OverLimit> overLimit, int maxChars) {
+    final lines = overLimit
+        .map((e) => '  ${e.locale}: ${e.actual} (over by ${e.actual - e.max})')
+        .join('\n');
+    return '''
+Your previous response had these locales over the $maxChars-character limit:
+$lines
+
+Return a JSON object with shortened versions of ONLY those locales (do not
+include the locales that were already within budget). The shortened
+versions must be under $maxChars characters each. Keep the same release-
+notes content and structure; just compress aggressively — combine related
+items, drop info-free adjectives, prefer verbs over noun phrases. Output
+the JSON object with no preamble and no markdown fences.
+''';
   }
 
   Map<String, String> _buildValues(
@@ -139,6 +231,7 @@ class GenerateNotesStep extends Step {
       'new_version': versionOut['new_version'] as String,
       'previous_version': versionOut['previous_version'] as String,
       'max_chars': '${formatter.maxCharsPerLocale}',
+      'target_chars': '${formatter.targetCharsPerLocale}',
       'locales_human': localesHuman,
       'locales_json': localesJson,
       'commit_list': commitList,
@@ -212,4 +305,12 @@ class GenerateNotesStep extends Step {
         );
     }
   }
+}
+
+class _OverLimit {
+  final String locale;
+  final int actual;
+  final int max;
+
+  const _OverLimit(this.locale, this.actual, this.max);
 }

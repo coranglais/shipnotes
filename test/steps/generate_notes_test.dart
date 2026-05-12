@@ -22,12 +22,23 @@ class _BiggerLimitFormatter extends PlayStoreFormatter {
 }
 
 class _MockLLMProvider implements LLMProvider {
-  final String response;
-  String? capturedPrompt;
+  final List<String> _responses;
+  final List<String> capturedPrompts = [];
   int? capturedMaxTokens;
   String? capturedModel;
 
-  _MockLLMProvider(this.response);
+  _MockLLMProvider(String response) : _responses = [response];
+
+  /// Returns successive responses on successive `complete` calls.
+  /// Falls back to the last response if the list runs out — useful
+  /// for defensive testing of "retried more times than I told it to."
+  _MockLLMProvider.sequenced(List<String> responses)
+      : _responses = List.from(responses);
+
+  String? get capturedPrompt =>
+      capturedPrompts.isEmpty ? null : capturedPrompts.last;
+
+  int get callCount => capturedPrompts.length;
 
   @override
   Future<String> complete({
@@ -35,10 +46,11 @@ class _MockLLMProvider implements LLMProvider {
     required int maxTokens,
     String? model,
   }) async {
-    capturedPrompt = prompt;
+    capturedPrompts.add(prompt);
     capturedMaxTokens = maxTokens;
     capturedModel = model;
-    return response;
+    final idx = capturedPrompts.length - 1;
+    return _responses[idx < _responses.length ? idx : _responses.length - 1];
   }
 }
 
@@ -355,6 +367,151 @@ void main() {
               .having((e) => e.message, 'message', contains('localeNames')),
         ),
       );
+    });
+
+    test(
+      'first attempt within budget: no retry, no over_limit_locales',
+      () async {
+        final mock = _MockLLMProvider(
+          jsonEncode({'en': 'short', 'fr': 'court'}),
+        );
+        final step = GenerateNotesStep(
+          llmProvider: mock,
+          outputFormatter: PlayStoreFormatter(baseDirectory: tempDir.path),
+          promptTemplate: PromptTemplate(
+            '{{app_name}} {{new_version}} {{previous_version}} '
+            '{{max_chars}} {{target_chars}} {{app_description}} '
+            '{{app_audience}} {{locales_human}} {{locales_json}} '
+            '{{commit_list}}',
+          ),
+        );
+        final out = await step.run(
+          _ctx(
+            config: _config(locales: const ['en', 'fr']),
+            workingDirectory: tempDir.path,
+            commits: const [
+              {'sha': 'a', 'subject': 's', 'type': 'feat'},
+            ],
+          ),
+        );
+        expect(mock.callCount, 1);
+        expect(out['over_limit_locales'], isEmpty);
+        expect(out['max_chars_per_locale'], 500);
+      },
+    );
+
+    test(
+      'one-locale-over-limit retry converges on the second attempt',
+      () async {
+        // First attempt: fr is 501 chars (over by 1). en is fine.
+        // Retry: returns a shortened fr that fits.
+        final initial = jsonEncode({'en': 'OK', 'fr': 'x' * 501});
+        final retry = jsonEncode({'fr': 'court'});
+        final mock = _MockLLMProvider.sequenced([initial, retry]);
+        final step = GenerateNotesStep(
+          llmProvider: mock,
+          outputFormatter: PlayStoreFormatter(baseDirectory: tempDir.path),
+          promptTemplate: PromptTemplate(
+            '{{app_name}} {{new_version}} {{previous_version}} '
+            '{{max_chars}} {{target_chars}} {{app_description}} '
+            '{{app_audience}} {{locales_human}} {{locales_json}} '
+            '{{commit_list}}',
+          ),
+        );
+        final out = await step.run(
+          _ctx(
+            config: _config(locales: const ['en', 'fr']),
+            workingDirectory: tempDir.path,
+            commits: const [
+              {'sha': 'a', 'subject': 's', 'type': 'feat'},
+            ],
+          ),
+        );
+        expect(mock.callCount, 2);
+        // Retry prompt names the over-limit locale and the limit.
+        expect(mock.capturedPrompts[1], contains('fr'));
+        expect(mock.capturedPrompts[1], contains('501'));
+        expect(mock.capturedPrompts[1], contains('500'));
+        // After convergence, no locales remain over-limit.
+        expect(out['over_limit_locales'], isEmpty);
+        // The written fr.txt is the shortened version.
+        final frFile = File(
+          p.join(tempDir.path, 'release_notes', 'v1.0.1+2', 'fr.txt'),
+        );
+        expect(await frFile.readAsString(), 'court');
+      },
+    );
+
+    test(
+      'all 3 attempts fail: soft fall-through writes files and reports '
+      'over_limit_locales',
+      () async {
+        // Every attempt stays over-limit for fr. Three attempts total
+        // (1 initial + 2 retries). Step should not throw; files
+        // should be written; over_limit_locales should be populated.
+        final stillTooLong = jsonEncode({'fr': 'x' * 600});
+        final mock = _MockLLMProvider.sequenced([
+          jsonEncode({'en': 'OK', 'fr': 'y' * 700}),
+          stillTooLong,
+          stillTooLong,
+        ]);
+        final step = GenerateNotesStep(
+          llmProvider: mock,
+          outputFormatter: PlayStoreFormatter(baseDirectory: tempDir.path),
+          promptTemplate: PromptTemplate(
+            '{{app_name}} {{new_version}} {{previous_version}} '
+            '{{max_chars}} {{target_chars}} {{app_description}} '
+            '{{app_audience}} {{locales_human}} {{locales_json}} '
+            '{{commit_list}}',
+          ),
+        );
+        final out = await step.run(
+          _ctx(
+            config: _config(locales: const ['en', 'fr']),
+            workingDirectory: tempDir.path,
+            commits: const [
+              {'sha': 'a', 'subject': 's', 'type': 'feat'},
+            ],
+          ),
+        );
+        // 1 initial + 2 retries = 3 total.
+        expect(mock.callCount, 3);
+        final overLimit = (out['over_limit_locales'] as List).cast<Map>();
+        expect(overLimit.length, 1);
+        expect(overLimit.single['locale'], 'fr');
+        expect(overLimit.single['actual'], 600);
+        expect(overLimit.single['max'], 500);
+        // Files were written despite the over-limit content (soft mode).
+        final frFile = File(
+          p.join(tempDir.path, 'release_notes', 'v1.0.1+2', 'fr.txt'),
+        );
+        expect(frFile.existsSync(), isTrue);
+        expect((await frFile.readAsString()).length, 600);
+      },
+    );
+
+    test('target_chars placeholder is rendered alongside max_chars', () async {
+      final mock = _MockLLMProvider(jsonEncode({'en': 'short'}));
+      final step = GenerateNotesStep(
+        llmProvider: mock,
+        outputFormatter: PlayStoreFormatter(baseDirectory: tempDir.path),
+        promptTemplate: PromptTemplate(
+          'Target={{target_chars}} Max={{max_chars}} '
+          '{{app_name}} {{new_version}} {{previous_version}} '
+          '{{app_description}} {{app_audience}} {{locales_human}} '
+          '{{locales_json}} {{commit_list}}',
+        ),
+      );
+      await step.run(
+        _ctx(
+          config: _config(locales: const ['en']),
+          workingDirectory: tempDir.path,
+          commits: const [],
+        ),
+      );
+      // Default target = (500 * 0.85).round() = 425.
+      expect(mock.capturedPrompt, contains('Target=425'));
+      expect(mock.capturedPrompt, contains('Max=500'));
     });
   });
 }

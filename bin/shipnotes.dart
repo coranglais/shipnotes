@@ -52,6 +52,13 @@ Future<void> main(List<String> argv) async {
       help: 'Skip the human review pause.',
     )
     ..addFlag(
+      'allow-over-limit',
+      defaultsTo: false,
+      help: 'Allow release notes that exceed the formatter per-locale length '
+          'limit even after LLM retries fail to bring them within budget. '
+          'Off by default; intended for explicit override only.',
+    )
+    ..addFlag(
       'help',
       abbr: 'h',
       defaultsTo: false,
@@ -103,6 +110,7 @@ Future<void> main(List<String> argv) async {
     forceFromStep: forceFromStep,
     dryRun: parsed['dry-run'] as bool,
     skipConfirmation: parsed['skip-confirmation'] as bool,
+    allowOverLimit: parsed['allow-over-limit'] as bool,
   );
 
   final configFile = File(configPath);

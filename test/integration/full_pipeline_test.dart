@@ -26,16 +26,28 @@ Future<void> _run(String cwd, String cmd, List<String> args) async {
 }
 
 class _MockLLMProvider implements LLMProvider {
-  final String response;
-  _MockLLMProvider(this.response);
+  final List<String> _responses;
+  int _callCount = 0;
+  _MockLLMProvider(String response) : _responses = [response];
+
+  /// Returns successive responses on successive `complete` calls.
+  /// Falls back to the last response if the list runs out.
+  _MockLLMProvider.sequenced(List<String> responses)
+      : _responses = List.from(responses);
+
+  int get callCount => _callCount;
 
   @override
   Future<String> complete({
     required String prompt,
     required int maxTokens,
     String? model,
-  }) async =>
-      response;
+  }) async {
+    final idx =
+        _callCount < _responses.length ? _callCount : _responses.length - 1;
+    _callCount++;
+    return _responses[idx];
+  }
 }
 
 class _NullSink implements IOSink {
@@ -204,14 +216,24 @@ pipeline:
         errorSink: _NullSink(),
       );
 
-      final llmResponse = jsonEncode({
+      // First LLM response: en is fine, es is deliberately over the
+      // 500-char limit (Romance-language verbosity simulated). Exercises
+      // the auto-retry path end-to-end through the pipeline.
+      final initialResponse = jsonEncode({
         'en': 'New:\n- Added amazing new capability\n- Added another '
             'user-visible improvement\n\nFixed:\n- Resolved annoying '
             'bug\n- Edge-case handling',
+        'es': 'a' * 600,
+      });
+      final retryResponse = jsonEncode({
         'es': 'Nuevo:\n- Añadida capacidad increible\n- Añadida otra '
             'mejora visible\n\nCorregido:\n- Resuelto error molesto\n'
             '- Manejo de caso limite',
       });
+      final mockProvider = _MockLLMProvider.sequenced([
+        initialResponse,
+        retryResponse,
+      ]);
 
       // Mock the build subprocess: produce the expected artifact file.
       Future<ProcessResult> fakeBuildRunner(
@@ -235,7 +257,7 @@ pipeline:
             environment: const {'SHIPNOTES_ANTHROPIC_KEY': 'fake-key'}),
         VersionBumpStep(),
         CollectCommitsStep(),
-        GenerateNotesStep(llmProvider: _MockLLMProvider(llmResponse)),
+        GenerateNotesStep(llmProvider: mockProvider),
         HumanReviewStep(),
         CommitAndTagStep(),
         BuildStep(runProcess: fakeBuildRunner),
@@ -333,6 +355,20 @@ pipeline:
         result.stepOutputs['generate_notes']?['locale_count'],
         2,
       );
+
+      // --- Assert: retry path was exercised end-to-end. ---
+      // Initial call returned an over-limit es; second call shortened
+      // it. callCount should be 2 (1 initial + 1 retry).
+      expect(mockProvider.callCount, 2);
+      // After the retry, no locales should remain over the limit.
+      expect(
+        result.stepOutputs['generate_notes']?['over_limit_locales'],
+        isEmpty,
+      );
+      // The final es.txt is the shortened version from the retry, not
+      // the 600-char overflow from the initial response.
+      expect(await esFile.readAsString(), contains('capacidad increible'));
+      expect((await esFile.readAsString()).length, lessThanOrEqualTo(500));
     },
     timeout: const Timeout(Duration(seconds: 60)),
   );
