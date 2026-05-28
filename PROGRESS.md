@@ -8,6 +8,204 @@ This is the living status document for shipnotes. Claude Code updates it after e
 
 **Next:** V1 acceptance — finish the Cuando dry-run validation. If it lands clean, V1 is ready to ship.
 
+## V1 Readiness Audit (2026-05-20)
+
+Recon-only audit before declaring V1 and making the repo a portfolio piece.
+Walked the path a stranger hits — README → install → credentials → config →
+first run → failure modes — and listed every gap between the docs and the
+code, plus everything a new reader would stumble on. **No fixes applied;
+this is a punch list for triage.**
+
+Severity: **blocker** (a stranger cannot complete a successful release
+without me) / **should-fix** (rough edge that would cost confidence) /
+**nice-to-have** (polish).
+
+### 1. README first contact
+
+- **[blocker / doc]** **No installation or invocation instructions.** A new
+  user has no idea how to actually run shipnotes — no `dart pub get`, no
+  `dart run bin/shipnotes.dart`, no `dart pub global activate`. The plan's
+  Task 1 spec told the README *not* to include install/usage for the
+  pre-alpha phase; that decision is out of date now that V1 is
+  functionally complete. The "Configuration" section explains the API key
+  and stops.
+- **[should-fix / doc]** **README never points to `example/shipnotes.yaml`
+  or explains that the CLI takes a config path.** A user only learns about
+  the per-project YAML from DESIGN.md.
+- **[should-fix / doc]** **Scope/non-goals not surfaced.** DESIGN.md lists
+  them; README doesn't. A reader sees "Automated release preparation for
+  Flutter apps" and might reasonably expect iOS support, automatic Play
+  upload, or App Store integration before discovering the V1 limits.
+- **[should-fix / doc]** **"What it does" lists `upload` as a step without
+  noting it's stubbed.** The Status line covers it loosely ("V1 in
+  development") but not specifically.
+- **[nice-to-have / doc]** First paragraph says *what*; *who it's for* and
+  *what problem it solves* live in the "Why" section. Tightening so the
+  one-liner is self-contained would help cold readers.
+
+### 2. Install + prerequisites
+
+- **[blocker / doc]** **Dart SDK requirement not stated in README.**
+  `pubspec.yaml` constrains `sdk: '>=3.5.0 <4.0.0'` but the README never
+  mentions Dart at all. A new user doesn't know what runtime they need.
+- **[should-fix / doc]** **No invocation guidance.** V1 implicitly targets
+  `dart run` (per Task 0 review answer 4 / "Follow-up work" section),
+  but the README doesn't say so. AOT compile would break asset loading
+  for prompts — worth telling users not to try it.
+- **[should-fix / doc]** **No mention that the target project needs `git`,
+  `dart`, and typically `flutter` on PATH.** Preflight invokes all three;
+  the failure mode if any is missing is buried.
+
+### 3. Credentials
+
+- **[no issue]** `SHIPNOTES_ANTHROPIC_KEY` is consistent across README,
+  `.env.example`, `lib/src/llm/anthropic_provider.dart`,
+  `lib/src/steps/preflight.dart`, DESIGN.md, IMPLEMENTATION_PLAN.md, and
+  tests. The only `ANTHROPIC_API_KEY` mentions are intentional
+  explanatory references ("tool-scoped name; do not use the generic
+  ANTHROPIC_API_KEY"). No stale references.
+- **[no issue]** Missing-key error is multi-line, actionable, includes
+  platform-specific setup syntax and the provisioning URL. Shared
+  `missingKeyMessage` constant keeps the provider's constructor check and
+  preflight's env check in sync.
+
+### 4. Configuration
+
+- **[no issue]** `example/shipnotes.yaml` loads cleanly — the
+  `max_chars_per_locale` line was removed in the polish task; the
+  config-loader smoke test covers it.
+- **[should-fix / doc]** **`example/shipnotes.yaml` has almost no
+  comments.** Two comment lines total (header + V2 upload placeholders).
+  Every other field is bare. A user filling this in doesn't know which
+  fields are required vs. defaulted, valid enum values for
+  `formatter`/`type`/`provider`, or what `arb_template` should be. The
+  doc comments live in `lib/src/config.dart` but a user writing YAML
+  won't open that file.
+- **[should-fix / doc]** **Required vs. optional fields not
+  distinguished.** Every field is present in the example. A user can't
+  tell that `arb_directory` is optional or that `pipeline.*` flags
+  default to true.
+- **[nice-to-have / code]** **Generic unknown-key error doesn't list
+  valid keys.** `'Unknown key(s): foo'` locates the problem but doesn't
+  help fix typos. The dedicated migration error for
+  `max_chars_per_locale` is friendlier — that pattern is worth
+  generalizing.
+
+### 5. First-run experience
+
+- **[blocker / both]** **No safe-test path for a first-time user.** A
+  stranger who points shipnotes at their real Flutter app and runs it
+  with `--dry-run` will still:
+  - Bump the version in `pubspec.yaml` on disk (no dry-run gate in
+    `VersionBumpStep`).
+  - Spend real Anthropic tokens on the LLM call (no dry-run gate in
+    `GenerateNotesStep`).
+  - Write `release_notes/v{version}/` files to disk.
+
+  Only `CommitAndTagStep` and `BuildStep` actually short-circuit under
+  `--dry-run`. The parting message documents cleanup, but the LLM call
+  has already cost money. The plan's "skip side effects where possible"
+  is technically met, but there's no on-ramp documented or built for "try
+  this safely before pointing at your real release."
+- **[should-fix / code]** **`--help` output omits the positional config
+  path argument from `parser.usage`.** The "Usage: shipnotes
+  [path/to/shipnotes.yaml] [options]" header is printed manually before
+  the args body, but a user reading just the args block won't see the
+  positional documented. `package:args` doesn't auto-render positionals;
+  the wrapper text is the only mention.
+- **[should-fix / code]** **No `--version` flag.** Conventional for
+  CLIs; trivial to add.
+- **[should-fix / code]** **Missing-config error is bare.** "Config file
+  not found: shipnotes.yaml" — no hint to copy `example/shipnotes.yaml`
+  or check the README.
+- **[no issue]** Every flag in `--help` (`--version-bump`, `--force`,
+  `--force-step`, `--verbose`, `--dry-run`, `--skip-confirmation`,
+  `--allow-over-limit`, `--help`) maps to real code behavior. The code
+  doesn't accept any undocumented flag.
+
+### 6. Unhappy paths
+
+- **[no issue]** Missing API key, malformed config, missing required
+  field, invalid enum, dirty git tree, wrong branch, ARB mismatch — all
+  produce labeled errors with the YAML path / check name / actionable
+  hint. Preflight accumulates failures and reports them as one summary,
+  not first-fail.
+- **[no issue]** Unknown config key for the specific
+  `max_chars_per_locale` case gets a dedicated migration message. Other
+  unknown keys hit the generic message (see §4).
+- **[should-fix / code]** **Most step exceptions are raw `StateError`.**
+  Build failure surfaces at the top level as
+  `"Bad state: Build failed (exit N) — stdout:... stderr:..."`. The
+  content is good; the `Bad state:` prefix reads as a Dart-internal
+  error to a non-Dart user. Custom exception classes (like
+  `PreflightException`, `HumanReviewAborted`) read more cleanly. Pattern
+  is inconsistent across steps.
+- **[should-fix / code]** **`--force-step=foo` validation prints a bare
+  stderr line with no usage hint.** Inconsistent with the
+  `FormatException` path, which also prints `parser.usage`.
+
+### 7. Doc-vs-code drift
+
+- **[should-fix / both]** **Pre-V1 polish features aren't in any
+  user-facing doc.** README never mentions `--allow-over-limit`, the
+  parting message, per-step timing markers, or the LLM length-retry
+  behavior. DESIGN.md was updated for the formatter length-ownership
+  change but not for auto-retry, parting message, timing, or
+  `--allow-over-limit`. A user reading DESIGN.md gets an out-of-date
+  picture of several runtime behaviors.
+- **[should-fix / doc]** **DESIGN.md §The release pipeline says "ARB
+  consistency check passes" as a flat preflight step.** Code behavior
+  is conditional on `run_arb_consistency_check && arb_directory != null`
+  — the doc is silent on the conditional.
+- **[should-fix / code]** **`SummarizeStep`'s doc comment promises a
+  behavior that never landed.** Comment says: "the plan also asks that
+  this step run even if a prior step failed... the CLI layer (Task 11)
+  is the natural place to bridge this..." `bin/shipnotes.dart`'s catch
+  block never invokes Summarize. Either wire it up or remove the
+  aspirational comment.
+- **[nice-to-have / doc]** `IMPLEMENTATION_PLAN.md` describes itself as
+  "immutable" but has Pre-V1 polish task entries appended. Reasonable in
+  practice; flagging because a reader running into both statements may
+  be momentarily confused.
+
+### 8. Embarrassment check
+
+- **[no issue]** No `TODO`/`FIXME`/`XXX`/`HACK` comments in `lib/` or
+  `bin/`. (Grep finds only meta-instructions inside the planning docs.)
+- **[no issue]** No commented-out code blocks.
+- **[no issue]** Tests are named meaningfully — no `test1`-style names.
+- **[no issue]** LICENSE attribution is `coranglais`, the user's
+  handle, not a TODO placeholder.
+- **[should-fix / doc]** **`CHANGELOG.md` only has `## [Unreleased]`
+  with no entries.** For a portfolio repo claiming V1-ready, an empty
+  changelog reads as "never finished the housekeeping." Either add a
+  1.0.0 entry covering V1 when ready, or be explicit about pre-release
+  status.
+- **[nice-to-have / code]** **`pubspec.yaml` still has
+  `version: 0.0.1`.** When V1 declares, this should bump to `1.0.0`.
+- **[nice-to-have / doc]** **DESIGN.md's "Blog arc" section is fine
+  for a personal project but telegraphs "exists partly to produce blog
+  posts" to a portfolio reviewer.** Subjective; reasonable to leave.
+
+### Summary
+
+- **Blockers: 3.** README missing install + invocation guidance; Dart
+  SDK requirement not stated; `--dry-run` is not actually a safe
+  preview (mutates pubspec, spends API money, writes notes).
+- **Should-fix: ~12.** Mostly README/example-config gaps, polish-era
+  doc-vs-code drift, and a handful of code polish items
+  (`--version`, friendly missing-config error, consistent exception
+  classes, summarize wiring).
+- **Nice-to-have: ~4.**
+
+**One-line assessment:** V1 is close on code and not close on docs —
+the code is functionally complete and the unhappy paths are mostly
+clean, but the README is the main thing keeping a stranger from
+succeeding (it documents the API key and not much else). Two or three
+focused doc passes (install + invocation, config field reference,
+scope honesty about non-goals + stubbed upload) plus closing the
+dry-run safety gap would clear the runway.
+
 ## Task status
 
 | # | Task | Status | Completed |
