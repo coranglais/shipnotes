@@ -191,15 +191,14 @@ without me) / **should-fix** (rough edge that would cost confidence) /
 
 - **Blockers: 0** (down from 3 — all resolved 2026-05-28; see
   "Resolved" sections below).
-- **Should-fix: ~6 open** (down from ~12 — doc-drift cluster,
-  `SummarizeStep` aspirational comment, and the silent dry-run exit
-  all resolved 2026-05-28; see "Resolved" sections below). Remaining
-  open: README/example-config doc gaps not covered by Getting Started,
-  `--version` flag, friendly missing-config error, consistent
-  exception classes, two load-time validation gaps (unknown locale at
-  runtime, `arb_directory` without `arb_template`), `SummarizeStep`
-  prints a mildly misleading "Release summary" box under `--dry-run`
-  (see flag in the dry-run summary section below).
+- **Should-fix: ~5 open** (down from ~12 — doc-drift cluster,
+  `SummarizeStep` aspirational comment, silent dry-run exit, and
+  `SummarizeStep` phantom dry-run lines all resolved 2026-05-28; see
+  "Resolved" sections below). Remaining open: README/example-config
+  doc gaps not covered by Getting Started, `--version` flag, friendly
+  missing-config error, consistent exception classes, two load-time
+  validation gaps (unknown locale at runtime, `arb_directory` without
+  `arb_template`).
 - **Nice-to-have: ~4.**
 
 **One-line assessment:** V1 is close on code and not close on docs —
@@ -355,8 +354,32 @@ and real-run abort cases.
   immediately before the new "Dry run complete" closing block. My
   closing block now provides the corrective final word, but a clean
   fix would gate the misleading lines on `dry_run != true` inside
-  `SummarizeStep` (a one-method edit). Out of scope for the
-  bin-only change requested; added to should-fix.
+  `SummarizeStep` (a one-method edit). **Resolved 2026-05-28** via
+  `fix: stop SummarizeStep printing phantom data under dry-run` —
+  see the corresponding "Resolved" section below.
+
+### Resolved (2026-05-28) — SummarizeStep no-op under dry-run
+
+`SummarizeStep.run` now early-returns `const {}` when
+`context.options.dryRun` is true. The closing UX under `--dry-run` is
+fully owned by `_printDryRunSummary` in `bin/shipnotes.dart`, which
+has accurate visibility into what the dry-run *would have done*.
+Approach 1 from the prompt (suppress the whole block) was clearly
+cleaner than approach 2 — the only fields that would survive a
+line-by-line gate are Version and Release notes, both of which
+the dry-run closing summary in bin already prints with clearer
+framing ("Version preview" + "pubspec.yaml NOT modified" vs. just
+"Version").
+
+Pipeline still emits `==> summarize` / `<== summarize (0.0s)`
+markers around the empty body, so the step is visible in the log
+without producing any content of its own. Pipeline-orchestration
+changes were not required.
+
+Test: a new case in `summarize_test.dart` constructs a dry-run
+`StepContext` with phantom `tag`/`artifact_path` outputs and asserts
+`run()` returns empty and writes no `Release summary`, `Tag:`, or
+`Artifact:` content to the logger. 142 tests pass total (was 141).
 
 ### Resolved (2026-05-28) — README Getting Started
 

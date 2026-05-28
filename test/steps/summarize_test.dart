@@ -122,6 +122,52 @@ void main() {
       expect(text, contains('Manual action required'));
     });
 
+    test('dry-run: no Release summary, no phantom Tag/Artifact lines',
+        () async {
+      // Under --dry-run, CommitAndTagStep and BuildStep populate `tag`
+      // and `artifact_path` in their outputs even though no tag or
+      // artifact was actually created. If SummarizeStep used those
+      // fields it would print a misleading "Release summary" box right
+      // before the dry-run closing summary in bin/shipnotes.dart.
+      // Assert the step is a no-op under dry-run.
+      final sink = _CaptureSink();
+      final logger = Logger(sink: sink, errorSink: _CaptureSink());
+      final ctx = StepContext(
+        config: _config(),
+        logger: logger,
+        previousOutputs: const {
+          'version_bump': {
+            'previous_version': '1.0.0+1',
+            'new_version': '1.0.1+2',
+          },
+          'commit_and_tag': {
+            'tag': 'v1.0.1+2',
+            'commit_sha': null,
+            'dry_run': true,
+          },
+          'build': {
+            'artifact_path': '/tmp/out.aab',
+            'artifact_size_bytes': 0,
+            'dry_run': true,
+          },
+          'generate_notes': {
+            'files_written': ['/tmp/.shipnotes/dry-run/en.txt'],
+            'locale_count': 1,
+          },
+          'upload': {'uploaded': false, 'manual_action_required': true},
+        },
+        options: const StepOptions(dryRun: true),
+        workingDirectory: '/tmp',
+      );
+      final outputs = await SummarizeStep().run(ctx);
+      expect(outputs, isEmpty);
+      final text = sink.lines.join('\n');
+      expect(text, isNot(contains('Release summary')));
+      expect(text, isNot(contains('Tag:')));
+      expect(text, isNot(contains('Artifact:')));
+      expect(text, isNot(contains('v1.0.1+2')));
+    });
+
     test('partial outputs are summarized gracefully', () async {
       final sink = _CaptureSink();
       final logger = Logger(sink: sink, errorSink: _CaptureSink());

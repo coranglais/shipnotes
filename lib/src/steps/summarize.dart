@@ -27,6 +27,16 @@ class SummarizeStep extends Step {
 
   @override
   Future<Map<String, dynamic>> run(StepContext context) async {
+    if (context.options.dryRun) {
+      // Under --dry-run the closing UX is owned by `_printDryRunSummary`
+      // in `bin/shipnotes.dart`, which has accurate visibility into
+      // what the dry-run *would have done*. The Release summary box
+      // here would otherwise show phantom Tag and Artifact lines —
+      // CommitAndTagStep and BuildStep populate those output fields
+      // even on the dry-run branch — and a redundant Version/Notes
+      // copy of what the dry-run summary already prints.
+      return const {};
+    }
     final prev = context.previousOutputs;
     final version = prev['version_bump']?['new_version'] as String?;
     final previousVersion =
