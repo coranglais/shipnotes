@@ -6,7 +6,7 @@ Automated release preparation for Flutter apps: git commits become multi-locale 
 
 ## What it does
 
-shipnotes runs a nine-step release pipeline against a Flutter project: preflight checks, version bump, commit collection, LLM-generated release notes in every configured locale, a human review pause, commit and tag, build, upload, and a summary. The LLM step uses the Anthropic API to turn your commit log into user-facing notes across multiple languages. Every step persists its output, so a failed run resumes from the first incomplete step on re-invocation.
+Built for indie Flutter developers who ship to the Play Store, shipnotes runs a nine-step release pipeline against a Flutter project: preflight checks, version bump, commit collection, LLM-generated release notes in every configured locale, a human review pause, commit and tag, build, upload, and a summary. The LLM step uses the Anthropic API to turn your commit log into user-facing notes across multiple languages. Every step persists its output, so a failed run resumes from the first incomplete step on re-invocation.
 
 ## Why
 
@@ -89,6 +89,8 @@ dart run bin/shipnotes.dart /path/to/your-flutter-app/shipnotes.yaml --dry-run -
 
 `--skip-confirmation` bypasses the human-review pause so the preview runs end-to-end without waiting on stdin. Review the generated notes in `.shipnotes/dry-run/{locale}.txt` against the commits that landed since the last release tag.
 
+Because LLMs are non-deterministic, the real run will generate notes that convey the same content but may differ in wording from the preview. Use the dry-run to confirm the commits are summarized correctly and the tone is right — not to lock in exact phrasing.
+
 When the preview looks good, drop the flags and run for real:
 
 ```sh
@@ -123,6 +125,9 @@ ship would touch:
   the start of each dry-run) instead of `release_notes/v{version}/`.
 - No checkpoint state is persisted, so a dry-run never affects a subsequent
   real run's resume cache.
+- Wording in the real run will differ from the preview — LLMs are
+  non-deterministic. The preview confirms the shape and substance of what
+  will ship, not the exact text.
 - Skipped: commit, tag, push, build, upload.
 
 Combine with `--skip-confirmation` to preview non-interactively.
