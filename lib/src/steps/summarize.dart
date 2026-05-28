@@ -1,17 +1,18 @@
 import 'step.dart';
 
-/// Step 9 — prints a final summary pulling fields from the outputs
-/// of every prior step that ran. Intentionally uses a changing
-/// `inputsFor` nonce so the pipeline's skip-on-hash mechanism never
-/// skips it.
+/// Step 9 — prints a success-path summary box pulling fields from the
+/// outputs of every prior step. The `inputsFor` nonce changes on every
+/// invocation so the pipeline's skip-on-hash mechanism never skips it
+/// (a "release happened" box is not a thing the user wants cached).
 ///
-/// Note: the plan also asks that this step run "even if a prior step
-/// failed". The current `Pipeline` stops on first failure, which
-/// means Summarize doesn't run on failure. The CLI layer (Task 11)
-/// is the natural place to bridge this — on exception, main can
-/// invoke `SummarizeStep.run` directly against whatever
-/// previousOutputs the Pipeline produced before the failure. See
-/// PROGRESS.md for the deferred behavior.
+/// Failure-path UX lives elsewhere: the parting message in
+/// `bin/shipnotes.dart` inspects `.shipnotes/state/` and emits a
+/// structured "what was written but not committed" list with a
+/// cleanup recipe. That design organically replaced the original
+/// plan's "Summarize also runs on failure" semantic — the parting
+/// message gives users the actionable cleanup info a partial summary
+/// box would lack, so wiring SummarizeStep into the failure path now
+/// would duplicate, not improve, the failure-path UX.
 class SummarizeStep extends Step {
   @override
   String get name => 'summarize';
