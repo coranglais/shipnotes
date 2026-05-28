@@ -45,7 +45,10 @@ Future<void> main(List<String> argv) async {
     ..addFlag(
       'dry-run',
       defaultsTo: false,
-      help: 'Skip side-effecting operations where possible.',
+      help: 'Preview a release without irreversible side effects. Still '
+          'calls the Anthropic API (spends tokens) and writes notes to '
+          '.shipnotes/dry-run/ for inspection. Skips pubspec mutation, '
+          'commit, tag, push, build, and upload.',
     )
     ..addFlag(
       'skip-confirmation',
@@ -120,6 +123,22 @@ Future<void> main(List<String> argv) async {
     exit(1);
   }
   final workingDirectory = configFile.absolute.parent.path;
+
+  if (options.dryRun) {
+    logger.info('');
+    logger.info(
+      'Dry-run mode: previewing the release without irreversible '
+      'side effects.',
+    );
+    logger.info('  - pubspec.yaml will not be modified.');
+    logger.info(
+      '  - Anthropic API will be called (spends tokens).',
+    );
+    logger.info(
+      '  - Notes will be written to .shipnotes/dry-run/ for review.',
+    );
+    logger.info('  - No commit, tag, push, build, or upload.');
+  }
 
   try {
     final config = await ShipnotesConfig.load(configFile.absolute.path);

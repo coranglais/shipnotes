@@ -31,6 +31,23 @@ Provision the key at <https://console.anthropic.com/settings/keys>.
 
 Use a key dedicated to shipnotes rather than reusing one master key across multiple tools. Per-tool keys make it easy to rotate, revoke, or audit usage for one tool without disrupting others, and they avoid silent collision with any other tool that reads the conventional `ANTHROPIC_API_KEY` name.
 
+## Dry-run
+
+`shipnotes --dry-run` previews a release without touching the things a real
+ship would touch:
+
+- `pubspec.yaml` is **not** modified. The next version is computed and
+  reported, but the file on disk is unchanged.
+- The Anthropic API **is** called (it spends tokens). Real release notes are
+  produced so the preview reflects what would actually ship.
+- Generated notes are written to `.shipnotes/dry-run/{locale}.txt` (cleared at
+  the start of each dry-run) instead of `release_notes/v{version}/`.
+- No checkpoint state is persisted, so a dry-run never affects a subsequent
+  real run's resume cache.
+- Skipped: commit, tag, push, build, upload.
+
+Combine with `--skip-confirmation` to preview non-interactively.
+
 ## Design
 
 See [DESIGN.md](DESIGN.md) for architecture, non-goals, and the extension-seam design.

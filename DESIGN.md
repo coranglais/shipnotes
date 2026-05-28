@@ -52,11 +52,11 @@ No plugin system, no DI framework. A simple registry in `config.dart` that maps 
 Nine steps. Steps 1–7 are fully implemented in V1. Step 8 is stubbed (prints a manual-step message with a link to the Android Publisher API docs). Step 9 always runs.
 
 1. **Preflight** — git clean, on main, up to date, `dart analyze` clean, `dart format --set-exit-if-changed` clean, `flutter test` passes, ARB consistency check passes, required env vars present.
-2. **Version bump** — read current from pubspec.yaml, bump according to CLI flag, write back. Does not commit.
+2. **Version bump (compute only)** — read current from pubspec.yaml, compute the next version per the CLI flag, expose in step outputs. **Does not write pubspec.yaml** — the write is deferred to step 6 so that a dry-run, an aborted human review, or a mid-pipeline failure never leaves the version file mutated-but-uncommitted on disk.
 3. **Collect commits** — `git log` from last matching tag (or all commits if no tags) to HEAD, filtered by `skip_prefixes` from config.
-4. **Generate notes** — call LLM with the commit list and config context, receive JSON keyed by locale, write one file per locale to `release_notes/v{version}/{locale}.txt`.
+4. **Generate notes** — call LLM with the commit list and config context, receive JSON keyed by locale, write one file per locale to `release_notes/v{version}/{locale}.txt`. Under `--dry-run`, notes are redirected to `.shipnotes/dry-run/{locale}.txt` (self-cleaning) so the real ship destination is never touched by a preview.
 5. **Human review** — pause, open `$EDITOR` if set, wait for yes/no confirmation on stdin. Edits to the note files are picked up on confirmation.
-6. **Commit and tag** — single commit `Release v{version}` including pubspec.yaml change and release note files, tag `v{version}`, push with tags.
+6. **Commit and tag** — write the bumped version into pubspec.yaml (the late write paired with step 2's compute-only behavior), single commit `Release v{version}` including pubspec.yaml change and release note files, tag `v{version}`, push with tags. The pubspec write is the only point at which the version file is mutated during the pipeline.
 7. **Build** — `flutter build appbundle --release` (command is configurable).
 8. **Upload** *(stubbed in V1)* — V2 will call the Android Publisher API. V1 prints what would happen and a link to where the AAB lives.
 9. **Summarize** — print what happened, paths to the AAB and release notes, any follow-up actions needed.
@@ -67,7 +67,9 @@ Each step writes its output to `.shipnotes/state/{NN}_{step_name}.json` in the t
 
 `--force` deletes all state files before running. `--force-step N` deletes from step N onward.
 
-The `.shipnotes/` directory is added to the target repo's `.gitignore` by the preflight step if not already present (with the user's permission — preflight asks once per repo).
+The `.shipnotes/` directory is added to the target repo's `.gitignore` by the preflight step if not already present (with the user's permission — preflight asks once per repo). Under `--dry-run` the prompt is suppressed and the would-prompt is surfaced as an info-level message: dry-runs never mutate user files.
+
+Under `--dry-run` no state is persisted and the real-run resume cache is not consulted. A dry-run is a stateless preview that runs from the top each invocation. The architectural choice keeps two failure modes out of the design: a dry-run can never poison a subsequent real run's cache, and a real run can never silently inherit cached outputs from a prior preview.
 
 ## Prompt architecture
 

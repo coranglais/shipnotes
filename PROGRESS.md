@@ -4,7 +4,7 @@ This is the living status document for shipnotes. Claude Code updates it after e
 
 ## Current status
 
-**Phase:** V1 complete + Pre-V1 polish complete. All four Pre-V1 polish tasks have landed (Windows process spawning, OutputFormatter ownership, robust length validation, parting message on abort/dry-run).
+**Phase:** V1 complete + Pre-V1 polish complete. All four Pre-V1 polish tasks have landed (Windows process spawning, OutputFormatter ownership, robust length validation, parting message on abort/dry-run). V1 Readiness Audit blocker #3 (unsafe `--dry-run`) resolved 2026-05-28 via the compute-early / write-late split. Two of three audit blockers remain (README install/invocation + Dart SDK requirement).
 
 **Next:** V1 acceptance — finish the Cuando dry-run validation. If it lands clean, V1 is ready to ship.
 
@@ -189,9 +189,9 @@ without me) / **should-fix** (rough edge that would cost confidence) /
 
 ### Summary
 
-- **Blockers: 3.** README missing install + invocation guidance; Dart
-  SDK requirement not stated; `--dry-run` is not actually a safe
-  preview (mutates pubspec, spends API money, writes notes).
+- **Blockers: 2** (down from 3 — `--dry-run` correctness blocker
+  resolved 2026-05-28). Remaining: README missing install + invocation
+  guidance; Dart SDK requirement not stated.
 - **Should-fix: ~12.** Mostly README/example-config gaps, polish-era
   doc-vs-code drift, and a handful of code polish items
   (`--version`, friendly missing-config error, consistent exception
@@ -205,6 +205,59 @@ succeeding (it documents the API key and not much else). Two or three
 focused doc passes (install + invocation, config field reference,
 scope honesty about non-goals + stubbed upload) plus closing the
 dry-run safety gap would clear the runway.
+
+### Resolved (2026-05-28) — `--dry-run` is now actually safe
+
+The dry-run blocker was more than a transparency issue — recon found a
+latent correctness footgun: `VersionBumpStep` wrote `pubspec.yaml` at
+step 2 unconditionally, so a dry-run mutated pubspec on disk, and a
+subsequent real run could either skip via stale state and produce a
+tag/content mismatch, or `--force` and double-bump.
+
+Fix landed in two commits:
+
+1. `refactor: split version bump into compute-early / write-late`
+   - `VersionSource` gains `nextVersion(VersionBump)` (compute only);
+     `bumpVersion` deprecated, kept for backwards compatibility.
+   - `VersionBumpStep` calls `nextVersion`, writes nothing.
+   - `CommitAndTagStep` calls `writeVersion` immediately before
+     `git add pubspec.yaml`, so the file mutation is atomic with the
+     commit that stages it.
+   - `Pipeline` skips state read and write under `--dry-run` — a
+     dry-run is a stateless preview that never poisons the real-run
+     resume cache.
+   - `PreflightStep` suppresses the `.gitignore` prompt under
+     `--dry-run`.
+   - `GenerateNotesStep` redirects output to a self-cleaning
+     `.shipnotes/dry-run/` under `--dry-run`. The version number still
+     appears in the notes content (via the prompt template); only the
+     on-disk path differs.
+   - Tests: split-mode coverage on `PubspecVersionSource`; new
+     regression test in the integration suite that proves dry-run +
+     real run yields a single bump with a matching tag (the exact
+     scenario that caused the prior footgun).
+
+2. `docs: document dry-run behavior accurately`
+   - New "Dry-run" section in README.
+   - `--help` text for `--dry-run` describes the real behavior (still
+     spends tokens; writes to `.shipnotes/dry-run/`).
+   - Runtime notice when `--dry-run` is passed, before the pipeline
+     starts.
+   - DESIGN.md §The release pipeline updated for the compute-early /
+     write-late model; §State documents stateless-preview semantics.
+
+All 141 tests pass; `dart analyze` and `dart format` clean.
+
+**Deferred — explicitly not built in V1:**
+
+- A cheap/no-token dry-run (`--no-llm`-style preview that skips the
+  Anthropic call). Reasonable future feature; current dry-run still
+  spends tokens because real notes are needed to make the preview
+  meaningful.
+- Optional dry-run resumability via an isolated
+  `.shipnotes/dry-run-state/` directory. Not built because the
+  stateless-preview model is simpler and there's no demonstrated need
+  yet.
 
 ## Task status
 
