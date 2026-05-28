@@ -6,11 +6,15 @@ Automated release preparation for Flutter apps: git commits become multi-locale 
 
 ## What it does
 
-Built for indie Flutter developers who ship to the Play Store, shipnotes runs a nine-step release pipeline against a Flutter project: preflight checks, version bump, commit collection, LLM-generated release notes in every configured locale, a human review pause, commit and tag, build, upload, and a summary. The LLM step uses the Anthropic API to turn your commit log into user-facing notes across multiple languages. Every step persists its output, so a failed run resumes from the first incomplete step on re-invocation.
+Built for indie Flutter developers who ship to the Play Store, shipnotes runs a nine-step release pipeline against a Flutter project: preflight checks, version bump, commit collection, LLM-generated release notes in every configured locale, a human review pause, commit and tag, build, upload (stubbed in V1 — see below), and a summary. The LLM step uses the Anthropic API to turn your commit log into user-facing notes across multiple languages. Every step persists its output, so a failed run resumes from the first incomplete step on re-invocation.
 
 ## Why
 
 Indie Flutter developers who ship to the Play Store lose hours per release to the same repetitive dance: version bumping, tagging, writing release notes in several languages, uploading an AAB. shipnotes exists to make that dance a single command. It was built for the Cuando app first, with a generic extension path planned once V1 has seen real-world use.
+
+## What it doesn't do
+
+shipnotes is Flutter and Play Store-oriented; iOS and App Store Connect aren't supported. It doesn't parse or write `CHANGELOG.md`, doesn't manage ARB files or broader translation workflows beyond release notes, isn't a general CI tool (no PR checks, branch protection, scheduled jobs), and isn't a multi-project orchestrator (one invocation ships one app). The LLM provider is Anthropic only in V1 — other providers (OpenAI, Gemini, local models) are on the V2 roadmap. The upload step is stubbed: the AAB path is printed and the actual upload to Play Console is manual; V2 will integrate the Android Publisher API.
 
 ## Prerequisites
 
