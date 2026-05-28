@@ -99,6 +99,10 @@ dart run bin/shipnotes.dart /path/to/your-flutter-app/shipnotes.yaml
 
 The pipeline pauses once after generating notes; type `yes` (case-insensitive) to confirm. shipnotes then bumps `pubspec.yaml`, commits the bump together with the release-note files, tags, pushes with `--follow-tags`, and runs the build. Upload is a stub in V1 — the run prints the AAB path and exits with a manual-action notice.
 
+Each locale's release notes must fit the formatter's per-locale character budget (500 characters for Play Store). When the LLM's first response exceeds the limit for any locale, shipnotes retries up to two more times asking only for shortened versions of the offending locales. If retries don't converge, files are written anyway and the human-review pause surfaces a warning naming each locale and its actual/max length. The pause then re-reads each file from disk and enforces the budget before continuing — `--skip-confirmation` does NOT bypass this check; use `--allow-over-limit` to ship over-budget content explicitly.
+
+If a step aborts the pipeline — generate-notes throws, you reject at the human-review pause, the build fails, etc. — shipnotes prints a parting message listing files written but not committed (a bumped `pubspec.yaml`, a `release_notes/v{version}/` directory) and a copy-pasteable cleanup recipe. State files under `.shipnotes/state/` are preserved so re-running shipnotes picks up at the first incomplete step; the recipe is there if you want to discard and start fresh instead.
+
 ## Flags
 
 | Flag | Description |
@@ -108,7 +112,7 @@ The pipeline pauses once after generating notes; type `yes` (case-insensitive) t
 | `--force-step=N` | Clear state from step `N` (1–9) onward. Useful for "redo the generate-notes step but keep everything before it." |
 | `--verbose` | Debug-level logging, including captured subprocess output. |
 | `--dry-run` | Preview the release without irreversible side effects. Still spends API tokens; writes the preview to `.shipnotes/dry-run/`. See [Dry-run](#dry-run). |
-| `--skip-confirmation` | Skip the human-review pause. Intended for CI / automated runs. |
+| `--skip-confirmation` | Skip the human-review pause. Intended for CI / automated runs. Does NOT bypass the per-locale length-budget check; combine with `--allow-over-limit` to ship over-budget content from automated runs. |
 | `--allow-over-limit` | Allow per-locale release notes that exceed the formatter's character budget even after LLM retries fail to converge. Off by default. |
 | `--help`, `-h` | Print usage and exit. |
 

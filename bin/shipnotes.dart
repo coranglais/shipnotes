@@ -40,7 +40,9 @@ Future<void> main(List<String> argv) async {
     ..addFlag(
       'verbose',
       defaultsTo: false,
-      help: 'Enable debug-level logging.',
+      help: 'Enable debug-level logging, including captured subprocess '
+          'output for silent-capture call sites (git, dart analyze, dart '
+          'format).',
     )
     ..addFlag(
       'dry-run',

@@ -191,10 +191,14 @@ without me) / **should-fix** (rough edge that would cost confidence) /
 
 - **Blockers: 0** (down from 3 — all resolved 2026-05-28; see
   "Resolved" sections below).
-- **Should-fix: ~12.** Mostly README/example-config gaps, polish-era
-  doc-vs-code drift, and a handful of code polish items
-  (`--version`, friendly missing-config error, consistent exception
-  classes, summarize wiring).
+- **Should-fix: ~7 open** (down from ~12 — doc-drift cluster and
+  `SummarizeStep` aspirational comment resolved 2026-05-28; see
+  "Resolved" sections below). Remaining open: README/example-config
+  doc gaps not covered by Getting Started, `--version` flag,
+  friendly missing-config error, consistent exception classes,
+  two load-time validation gaps (unknown locale at runtime,
+  `arb_directory` without `arb_template`), success-path dry-run
+  parting being effectively dead code (see flag below).
 - **Nice-to-have: ~4.**
 
 **One-line assessment:** V1 is close on code and not close on docs —
@@ -257,6 +261,67 @@ All 141 tests pass; `dart analyze` and `dart format` clean.
   `.shipnotes/dry-run-state/` directory. Not built because the
   stateless-preview model is simpler and there's no demonstrated need
   yet.
+
+### Resolved (2026-05-28) — Doc-drift sweep + SummarizeStep comment
+
+Two commits closing the doc-drift should-fix cluster from the V1
+readiness audit, plus the SummarizeStep aspirational-comment finding.
+
+1. `docs: rewrite SummarizeStep comment to match current design`
+   - The old comment described an "always run on failure" semantic from
+     the original plan that never wired up. The parting message in
+     `bin/shipnotes.dart` organically took over the failure-path role
+     during pre-V1 polish — it surfaces a structured "what was written
+     but not committed" list with a cleanup recipe, which is more
+     actionable than a partial summary box would be.
+   - New comment describes the success-path role (what the step
+     actually does), explains the inputsFor nonce, and explicitly names
+     the parting message in `bin/shipnotes.dart` as the failure-path
+     UX so a future contributor doesn't re-ask the question.
+   - **Decision: rewrite the comment, do not wire the code.** Wiring
+     `SummarizeStep` into the failure path would have required a
+     `PipelineFailure` exception carrying partial outputs or a callback
+     hook on `Pipeline.run`; the value was low given the parting
+     message already covers the actionable user need on failure.
+
+2. `docs: bring README and DESIGN.md current with pre-V1 polish features`
+   - **README** — added two short paragraphs at the end of "First run":
+     length budgets / LLM retries / soft fall-through / how
+     `--skip-confirmation` interacts with `--allow-over-limit`; the
+     parting message + cleanup recipe on mid-pipeline abort. Updated
+     the `--skip-confirmation` row in the Flags table to call out that
+     it does NOT bypass the length-budget check (a CI user's likely
+     wrong assumption corrected at the right place).
+   - **DESIGN.md** — added §Observability (per-step timing markers,
+     interactive-step exception, live subprocess output for `flutter
+     test` and the build command). Updated §The release pipeline
+     step 1 (dart test / flutter test auto-dispatch + ARB skip
+     condition), step 4 (retry behavior + soft fall-through), step 5
+     ($EDITOR, post-confirmation length-budget enforcement), step 6
+     (annotated tag, `--follow-tags`). Updated §State and resumability
+     with the parting-message mechanism and its derived-cleanup-target
+     safety property. Tightened §Architectural principles "Secret-safe"
+     (redaction is an opt-in helper, not an automatic filter — current
+     reality), expanded the "File-driven configuration" CLI flag list
+     to include `--force-step` and `--allow-over-limit`. §Configuration
+     wording updated: "unknown keys at any nesting level throw"
+     (matches Task 2's plan amendment).
+   - **`--help`** — `--verbose` description tightened to mention
+     captured subprocess output for silent-capture call sites.
+
+**Discovered drift not in audit scope, flagged for triage:**
+
+- `bin/shipnotes.dart:163-169` still calls `_printParting` after a
+  successful dry-run with the context `"Dry run complete. No commits
+  made."`, but `_printParting` short-circuits when `hasArtifacts` is
+  false, and after the dry-run state-isolation fix (commit `81e7f5b`)
+  dry-runs never write the state files the parting message inspects.
+  Net effect: the success-path dry-run parting message is effectively
+  dead code — the user sees only the startup "Dry-run mode:" notice,
+  not a closing "Dry run complete." line. Behavior is reasonable
+  (startup notice already covers the preview destination), but the
+  dead-code path is worth deleting or repurposing. Not fixed in this
+  pass (out of scope — docs only).
 
 ### Resolved (2026-05-28) — README Getting Started
 
