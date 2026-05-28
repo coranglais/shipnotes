@@ -75,6 +75,149 @@ class _NullSink implements IOSink {
   Future<void> get done => Future.value();
 }
 
+/// Repeated fixture setup. Returns the fixture's working dir; the
+/// bare-origin dir is registered with `addTearDown` internally.
+Future<String> _setupFixture({
+  required String pubspecVersion,
+}) async {
+  final fixtureDir = await Directory.systemTemp.createTemp(
+    'shipnotes_integration_',
+  );
+  final originDir = await Directory.systemTemp.createTemp(
+    'shipnotes_origin_',
+  );
+  addTearDown(() async {
+    if (fixtureDir.existsSync()) {
+      await fixtureDir.delete(recursive: true);
+    }
+    if (originDir.existsSync()) {
+      await originDir.delete(recursive: true);
+    }
+  });
+
+  await _run(originDir.path, 'git', ['init', '--bare', '-b', 'main']);
+
+  await File(p.join(fixtureDir.path, 'pubspec.yaml')).writeAsString('''
+name: fixture_app
+description: A test fixture used by the shipnotes V1 integration test.
+version: $pubspecVersion
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+''');
+
+  await File(p.join(fixtureDir.path, 'shipnotes.yaml')).writeAsString('''
+app:
+  name: FixtureApp
+  description: A test fixture for the shipnotes end-to-end pipeline.
+  audience: test runners
+
+version_source:
+  type: pubspec
+  path: pubspec.yaml
+
+commit_source:
+  type: git
+  skip_prefixes: [chore, test]
+  include_body: false
+
+output:
+  formatter: play_store
+  directory: release_notes/v{version}/
+  filename_pattern: "{locale}.txt"
+  locales: [en, es]
+
+llm:
+  provider: anthropic
+  model: claude-opus-4-7
+  max_tokens: 2000
+
+pipeline:
+  require_clean_git: true
+  require_main_branch: true
+  run_dart_analyze: false
+  run_dart_format_check: false
+  run_tests: false
+  run_arb_consistency_check: true
+  arb_directory: lib/l10n/
+  arb_template: app_en.arb
+  build_command: echo fake-build
+  build_output: build/app/outputs/bundle/release/app-release.aab
+  upload:
+    enabled: false
+''');
+
+  final l10nDir = Directory(p.join(fixtureDir.path, 'lib', 'l10n'));
+  await l10nDir.create(recursive: true);
+  await File(p.join(l10nDir.path, 'app_en.arb')).writeAsString(
+    jsonEncode({'hello': 'Hello', 'goodbye': 'Goodbye'}),
+  );
+  await File(p.join(l10nDir.path, 'app_es.arb')).writeAsString(
+    jsonEncode({'hello': 'Hola', 'goodbye': 'Adios'}),
+  );
+
+  await File(p.join(fixtureDir.path, '.gitignore')).writeAsString(
+    '.dart_tool/\nbuild/\n.shipnotes/\n',
+  );
+
+  await _run(fixtureDir.path, 'git', ['init', '-q', '-b', 'main']);
+  await _run(fixtureDir.path, 'git', ['config', 'user.email', 'test@test.com']);
+  await _run(fixtureDir.path, 'git', ['config', 'user.name', 'Test']);
+  await _run(fixtureDir.path, 'git', ['config', 'commit.gpgsign', 'false']);
+  await _run(fixtureDir.path, 'git', ['add', '.']);
+  await _run(
+      fixtureDir.path, 'git', ['commit', '-q', '-m', 'chore: initial fixture']);
+  await _run(
+      fixtureDir.path, 'git', ['remote', 'add', 'origin', originDir.path]);
+  await _run(fixtureDir.path, 'git', ['push', '-u', 'origin', 'main']);
+
+  Future<void> addCommit(String subject) async {
+    final scratch = File(p.join(fixtureDir.path, 'scratch.txt'));
+    await scratch.writeAsString(
+      DateTime.now().microsecondsSinceEpoch.toString(),
+    );
+    await _run(fixtureDir.path, 'git', ['add', 'scratch.txt']);
+    await _run(fixtureDir.path, 'git', ['commit', '-q', '-m', subject]);
+  }
+
+  await addCommit('feat: add amazing new capability');
+  await addCommit('fix: resolve the annoying bug');
+  await addCommit('chore: bump internal deps');
+  await addCommit('test: add unit tests for foo');
+  await addCommit('feat: another user-visible improvement');
+  await addCommit('fix: edge-case handling');
+
+  return fixtureDir.path;
+}
+
+List<Step> _buildSteps({
+  required LLMProvider provider,
+  required String buildOutput,
+}) {
+  Future<ProcessResult> fakeBuildRunner(
+    String executable,
+    List<String> arguments, {
+    String? workingDirectory,
+  }) async {
+    final artifact = File(p.join(workingDirectory!, buildOutput));
+    await Directory(artifact.parent.path).create(recursive: true);
+    await artifact.writeAsString('fake-aab-bytes');
+    return ProcessResult(0, 0, 'fake-build', '');
+  }
+
+  return [
+    PreflightStep(environment: const {'SHIPNOTES_ANTHROPIC_KEY': 'fake-key'}),
+    VersionBumpStep(),
+    CollectCommitsStep(),
+    GenerateNotesStep(llmProvider: provider),
+    HumanReviewStep(),
+    CommitAndTagStep(),
+    BuildStep(runProcess: fakeBuildRunner),
+    UploadStep(),
+    SummarizeStep(),
+  ];
+}
+
 void main() {
   test(
     'full pipeline end-to-end — V1 acceptance contract',
@@ -369,6 +512,183 @@ pipeline:
       // the 600-char overflow from the initial response.
       expect(await esFile.readAsString(), contains('capacidad increible'));
       expect((await esFile.readAsString()).length, lessThanOrEqualTo(500));
+    },
+    timeout: const Timeout(Duration(seconds: 60)),
+  );
+
+  test(
+    '--dry-run leaves pubspec, release_notes/, and state untouched',
+    () async {
+      final fixturePath = await _setupFixture(pubspecVersion: '0.1.0+1');
+      final pubspecPath = p.join(fixturePath, 'pubspec.yaml');
+      final pubspecBefore = await File(pubspecPath).readAsString();
+
+      final mockProvider = _MockLLMProvider(
+        jsonEncode({'en': 'short', 'es': 'corto'}),
+      );
+      final config = await ShipnotesConfig.load(
+        p.join(fixturePath, 'shipnotes.yaml'),
+      );
+      final pipeline = Pipeline(
+        _buildSteps(
+          provider: mockProvider,
+          buildOutput: config.pipeline.buildOutput,
+        ),
+        config,
+        Logger(
+          level: LogLevel.error,
+          sink: _NullSink(),
+          errorSink: _NullSink(),
+        ),
+        workingDirectory: fixturePath,
+      );
+
+      await pipeline.run(
+        options: const StepOptions(dryRun: true, skipConfirmation: true),
+      );
+
+      // pubspec.yaml is byte-for-byte unchanged.
+      expect(
+        await File(pubspecPath).readAsString(),
+        pubspecBefore,
+        reason: 'dry-run must not mutate pubspec.yaml — that was the root '
+            'cause of the double-bump and tag/content-mismatch bugs',
+      );
+
+      // No `release_notes/` directory anywhere — the real path is
+      // version-keyed, so absence proves notes did not land at the
+      // real ship destination.
+      expect(
+        Directory(p.join(fixturePath, 'release_notes')).existsSync(),
+        isFalse,
+      );
+
+      // Notes did land in the preview directory.
+      final dryRunDir = Directory(
+        p.join(fixturePath, '.shipnotes', 'dry-run'),
+      );
+      expect(dryRunDir.existsSync(), isTrue);
+      final dryRunFiles = dryRunDir
+          .listSync()
+          .whereType<File>()
+          .map((f) => p.basename(f.path))
+          .toList()
+        ..sort();
+      expect(dryRunFiles, ['en.txt', 'es.txt']);
+
+      // No checkpoint state was persisted.
+      expect(
+        Directory(p.join(fixturePath, '.shipnotes', 'state')).existsSync(),
+        isFalse,
+        reason: 'dry-run must not poison the real-run resume cache',
+      );
+
+      // No release commit, no tag.
+      final lastCommit = await Process.run(
+        'git',
+        ['log', '--oneline', '-1'],
+        workingDirectory: fixturePath,
+      );
+      expect(
+        lastCommit.stdout.toString(),
+        isNot(contains('Release')),
+        reason: 'dry-run must not commit',
+      );
+      final tags = await Process.run(
+        'git',
+        ['tag', '--list'],
+        workingDirectory: fixturePath,
+      );
+      expect(tags.stdout.toString().trim(), isEmpty);
+    },
+    timeout: const Timeout(Duration(seconds: 60)),
+  );
+
+  test(
+    'dry-run followed by real run produces a single, correct bump '
+    '(no double-bump regression)',
+    () async {
+      // This is the regression test for the pre-fix bug surfaced in
+      // the V1 readiness audit: under the old behavior, a --dry-run
+      // would write 0.1.0+1 → 0.1.1+2 in pubspec, and a subsequent
+      // real run could then bump 0.1.1+2 → 0.1.2+3 (double-bump) or
+      // produce a tag/content mismatch. After the fix, dry-run leaves
+      // pubspec untouched, so the real run reads the original version
+      // and the tag matches the committed pubspec content.
+      final fixturePath = await _setupFixture(pubspecVersion: '0.1.0+1');
+      final pubspecPath = p.join(fixturePath, 'pubspec.yaml');
+
+      final config = await ShipnotesConfig.load(
+        p.join(fixturePath, 'shipnotes.yaml'),
+      );
+      final logger = Logger(
+        level: LogLevel.error,
+        sink: _NullSink(),
+        errorSink: _NullSink(),
+      );
+
+      // --- Dry-run first. ---
+      final dryRunProvider = _MockLLMProvider(
+        jsonEncode({'en': 'preview', 'es': 'vista previa'}),
+      );
+      final dryRunPipeline = Pipeline(
+        _buildSteps(
+          provider: dryRunProvider,
+          buildOutput: config.pipeline.buildOutput,
+        ),
+        config,
+        logger,
+        workingDirectory: fixturePath,
+      );
+      await dryRunPipeline.run(
+        options: const StepOptions(dryRun: true, skipConfirmation: true),
+      );
+
+      // --- Real run with a fresh pipeline. ---
+      final realProvider = _MockLLMProvider(
+        jsonEncode({'en': 'released', 'es': 'lanzado'}),
+      );
+      final realPipeline = Pipeline(
+        _buildSteps(
+          provider: realProvider,
+          buildOutput: config.pipeline.buildOutput,
+        ),
+        config,
+        logger,
+        workingDirectory: fixturePath,
+      );
+      await realPipeline.run(
+        options: const StepOptions(skipConfirmation: true),
+      );
+
+      // pubspec was bumped exactly once: 0.1.0+1 → 0.1.1+2.
+      // Anything else (e.g. 0.1.2+3) indicates the double-bump bug.
+      expect(
+        await File(pubspecPath).readAsString(),
+        contains('version: 0.1.1+2'),
+        reason: 'real run after dry-run must bump from the original '
+            'version, not from a dry-run mutation',
+      );
+
+      // Tag matches what was committed.
+      final tags = await Process.run(
+        'git',
+        ['tag', '--list'],
+        workingDirectory: fixturePath,
+      );
+      expect(tags.stdout.toString(), contains('v0.1.1+2'));
+      expect(
+        tags.stdout.toString(),
+        isNot(contains('v0.1.2+3')),
+        reason: 'no double-bump',
+      );
+
+      // Real-run release notes are version-keyed at v0.1.1+2.
+      expect(
+        Directory(p.join(fixturePath, 'release_notes', 'v0.1.1+2'))
+            .existsSync(),
+        isTrue,
+      );
     },
     timeout: const Timeout(Duration(seconds: 60)),
   );

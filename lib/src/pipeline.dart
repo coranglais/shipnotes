@@ -29,10 +29,21 @@ class Pipeline {
   }) async {
     final store = stateStore ?? StateStore(workingDirectory: workingDirectory);
 
-    if (options.force) {
-      await store.clearAll();
-    } else if (options.forceFromStep != null) {
-      await store.clearFrom(options.forceFromStep!);
+    // Dry-runs are stateless previews: they neither consult prior state
+    // (so a real run's resume cache can't make a dry-run skip work the
+    // user wants to preview) nor persist new state (so a dry-run can
+    // never poison a subsequent real run's cache). The compute-early /
+    // write-late architecture means there's no on-disk state to resume
+    // from anyway — pubspec is untouched, notes go to a self-cleaning
+    // dry-run directory.
+    final persist = !options.dryRun;
+
+    if (persist) {
+      if (options.force) {
+        await store.clearAll();
+      } else if (options.forceFromStep != null) {
+        await store.clearFrom(options.forceFromStep!);
+      }
     }
 
     final previousOutputs = <String, Map<String, dynamic>>{};
@@ -47,27 +58,31 @@ class Pipeline {
         workingDirectory: workingDirectory,
       );
       final inputsHash = computeInputsHash(step.inputsFor(context));
-      final existing = await store.read(
-        step.number,
-        step.name,
-        expectedHash: inputsHash,
-      );
-      if (existing != null) {
-        logger.info('  Skipping (inputs unchanged since last run).');
-        logger.stepSkipped(step.name);
-        previousOutputs[step.name] = existing.outputs;
-        continue;
+      if (persist) {
+        final existing = await store.read(
+          step.number,
+          step.name,
+          expectedHash: inputsHash,
+        );
+        if (existing != null) {
+          logger.info('  Skipping (inputs unchanged since last run).');
+          logger.stepSkipped(step.name);
+          previousOutputs[step.name] = existing.outputs;
+          continue;
+        }
       }
       final outputs = await step.run(context);
-      await store.write(
-        StepState(
-          step: step.name,
-          ranAt: DateTime.now(),
-          inputsHash: inputsHash,
-          outputs: outputs,
-        ),
-        step.number,
-      );
+      if (persist) {
+        await store.write(
+          StepState(
+            step: step.name,
+            ranAt: DateTime.now(),
+            inputsHash: inputsHash,
+            outputs: outputs,
+          ),
+          step.number,
+        );
+      }
       previousOutputs[step.name] = outputs;
       if (step.isInteractive) {
         logger.stepEndInteractive(step.name);

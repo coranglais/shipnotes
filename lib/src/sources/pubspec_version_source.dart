@@ -59,9 +59,14 @@ class PubspecVersionSource implements VersionSource {
   }
 
   @override
-  Future<String> bumpVersion(VersionBump bump) async {
+  Future<String> nextVersion(VersionBump bump) async {
     final current = await currentVersion();
-    final next = _computeNext(current, bump);
+    return _computeNext(current, bump);
+  }
+
+  @override
+  Future<String> bumpVersion(VersionBump bump) async {
+    final next = await nextVersion(bump);
     await writeVersion(next);
     return next;
   }

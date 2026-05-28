@@ -4,9 +4,12 @@ import '../sources/pubspec_version_source.dart';
 import '../sources/version_source.dart';
 import 'step.dart';
 
-/// Step 2 — reads the current version, applies the bump requested via
-/// [StepOptions.versionBump], writes it back. Does **not** commit —
-/// commit happens in step 6.
+/// Step 2 — reads the current version, computes what the bumped version
+/// would be, exposes both in step outputs. **Does not write the new
+/// version back to disk** — that happens in step 6 (CommitAndTag),
+/// atomically with the release commit. This compute-early / write-late
+/// split is what keeps a dry-run or an aborted human review from
+/// leaving `pubspec.yaml` mutated-but-uncommitted on disk.
 class VersionBumpStep extends Step {
   /// Optional override; when null a [VersionSource] is constructed from
   /// `config.versionSource` at run time.
@@ -32,7 +35,7 @@ class VersionBumpStep extends Step {
   Future<Map<String, dynamic>> run(StepContext context) async {
     final source = _sourceFor(context);
     final previous = await source.currentVersion();
-    final next = await source.bumpVersion(context.options.versionBump);
+    final next = await source.nextVersion(context.options.versionBump);
     context.logger.info('  $previous → $next');
     return {'previous_version': previous, 'new_version': next};
   }

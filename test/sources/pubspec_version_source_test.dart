@@ -34,37 +34,72 @@ dependencies:
       return PubspecVersionSource(pubspecPath: pubspecPath);
     }
 
-    test('patch bump increments patch and build', () async {
+    test('nextVersion patch computes correctly without writing', () async {
+      final pubspecPath = p.join(tempDir.path, 'pubspec.yaml');
       final source = await seedPubspec('version: 1.2.3+45');
-      final next = await source.bumpVersion(VersionBump.patch);
+      final before = await File(pubspecPath).readAsString();
+      final next = await source.nextVersion(VersionBump.patch);
       expect(next, '1.2.4+46');
-      expect(await source.currentVersion(), '1.2.4+46');
+      expect(
+        await File(pubspecPath).readAsString(),
+        before,
+        reason: 'nextVersion must not write — that is the whole point of '
+            'the compute/write split',
+      );
+      expect(
+        await source.currentVersion(),
+        '1.2.3+45',
+        reason: 'pubspec on disk still reports the unchanged version',
+      );
     });
 
-    test('minor bump resets patch, increments build', () async {
+    test('nextVersion minor resets patch, increments build', () async {
       final source = await seedPubspec('version: 1.2.3+45');
-      final next = await source.bumpVersion(VersionBump.minor);
+      final next = await source.nextVersion(VersionBump.minor);
       expect(next, '1.3.0+46');
     });
 
-    test('major bump resets minor and patch, increments build', () async {
+    test('nextVersion major resets minor and patch, increments build',
+        () async {
       final source = await seedPubspec('version: 1.2.3+45');
-      final next = await source.bumpVersion(VersionBump.major);
+      final next = await source.nextVersion(VersionBump.major);
       expect(next, '2.0.0+46');
     });
 
-    test('version with no build number stays shapeless after bump', () async {
+    test('nextVersion on a build-less version stays build-less', () async {
       final source = await seedPubspec('version: 1.2.3');
-      final next = await source.bumpVersion(VersionBump.patch);
+      final next = await source.nextVersion(VersionBump.patch);
       expect(next, '1.2.4');
-      expect(await source.currentVersion(), '1.2.4');
     });
 
-    test('minor bump on a build-less version stays build-less', () async {
-      final source = await seedPubspec('version: 1.2.3');
-      final next = await source.bumpVersion(VersionBump.minor);
-      expect(next, '1.3.0');
+    test(
+        'nextVersion + writeVersion together produce the expected on-disk '
+        'state', () async {
+      final pubspecPath = p.join(tempDir.path, 'pubspec.yaml');
+      final source = await seedPubspec('version: 1.2.3+45');
+      final next = await source.nextVersion(VersionBump.patch);
+      await source.writeVersion(next);
+      expect(await source.currentVersion(), '1.2.4+46');
+      expect(
+        await File(pubspecPath).readAsString(),
+        contains('version: 1.2.4+46'),
+      );
     });
+
+    test(
+      'deprecated bumpVersion still composes nextVersion + writeVersion',
+      () async {
+        final pubspecPath = p.join(tempDir.path, 'pubspec.yaml');
+        final source = await seedPubspec('version: 1.2.3+45');
+        // ignore: deprecated_member_use_from_same_package
+        final next = await source.bumpVersion(VersionBump.patch);
+        expect(next, '1.2.4+46');
+        expect(
+          await File(pubspecPath).readAsString(),
+          contains('version: 1.2.4+46'),
+        );
+      },
+    );
 
     test(
       'writeVersion preserves surrounding content (comments, whitespace)',

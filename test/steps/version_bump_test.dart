@@ -6,8 +6,10 @@ import 'package:shipnotes/src/steps/version_bump.dart';
 import 'package:test/test.dart';
 
 class _FakeVersionSource implements VersionSource {
-  String current;
-  VersionBump? lastBump;
+  final String current;
+  VersionBump? lastNextBump;
+  int writeCount = 0;
+  String? lastWritten;
 
   _FakeVersionSource(this.current);
 
@@ -15,27 +17,40 @@ class _FakeVersionSource implements VersionSource {
   Future<String> currentVersion() async => current;
 
   @override
+  Future<String> nextVersion(VersionBump bump) async {
+    lastNextBump = bump;
+    return _compute(current, bump);
+  }
+
+  @override
   Future<void> writeVersion(String newVersion) async {
-    current = newVersion;
+    writeCount += 1;
+    lastWritten = newVersion;
   }
 
   @override
   Future<String> bumpVersion(VersionBump bump) async {
-    lastBump = bump;
+    final next = await nextVersion(bump);
+    await writeVersion(next);
+    return next;
+  }
+
+  static String _compute(String current, VersionBump bump) {
     final parts = current.split('+');
     final semver = parts[0].split('.').map(int.parse).toList();
+    String body;
     switch (bump) {
       case VersionBump.major:
-        current = '${semver[0] + 1}.0.0';
+        body = '${semver[0] + 1}.0.0';
       case VersionBump.minor:
-        current = '${semver[0]}.${semver[1] + 1}.0';
+        body = '${semver[0]}.${semver[1] + 1}.0';
       case VersionBump.patch:
-        current = '${semver[0]}.${semver[1]}.${semver[2] + 1}';
+        body = '${semver[0]}.${semver[1]}.${semver[2] + 1}';
     }
     if (parts.length == 2) {
-      current = '$current+${int.parse(parts[1]) + 1}';
+      body = '$body+${int.parse(parts[1]) + 1}';
     }
-    return current;
+    return body;
   }
 }
 
@@ -95,7 +110,7 @@ void main() {
       );
       expect(out['previous_version'], '1.2.3+45');
       expect(out['new_version'], '1.2.4+46');
-      expect(source.lastBump, VersionBump.patch);
+      expect(source.lastNextBump, VersionBump.patch);
     });
 
     test('minor bump resets patch and increments build', () async {
@@ -114,6 +129,19 @@ void main() {
         _ctx(bump: VersionBump.major, workingDirectory: '/tmp'),
       );
       expect(out['new_version'], '2.0.0+46');
+    });
+
+    test('step never calls writeVersion — write is deferred to step 6',
+        () async {
+      final source = _FakeVersionSource('1.2.3+45');
+      final step = VersionBumpStep(versionSource: source);
+      await step.run(_ctx(bump: VersionBump.patch, workingDirectory: '/tmp'));
+      expect(
+        source.writeCount,
+        0,
+        reason: 'VersionBumpStep computes only — writing pubspec at step 2 '
+            'was the root of the dry-run double-bump/mismatch bugs',
+      );
     });
   });
 }

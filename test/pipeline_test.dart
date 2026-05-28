@@ -392,6 +392,61 @@ void main() {
       },
     );
 
+    test('dry-run skips state writes (no .shipnotes/state/ created)', () async {
+      final step = _FakeStep(
+        name: 'a',
+        number: 1,
+        runFn: (_) async => const {'k': 'v'},
+      );
+      final pipeline = Pipeline(
+        [step],
+        config,
+        logger,
+        workingDirectory: tempDir.path,
+      );
+      await pipeline.run(options: const StepOptions(dryRun: true));
+      final stateDir = Directory(p.join(tempDir.path, '.shipnotes', 'state'));
+      expect(
+        stateDir.existsSync(),
+        isFalse,
+        reason: 'dry-run must never persist state — a dry-run is a preview',
+      );
+    });
+
+    test('dry-run ignores existing state from a prior real run', () async {
+      // Populate state from a prior real run.
+      final step = _FakeStep(
+        name: 'a',
+        number: 1,
+        runFn: (_) async => const {'k': 'v'},
+        inputsFn: (_) => const {'same': 1},
+      );
+      final firstPipeline = Pipeline(
+        [step],
+        config,
+        logger,
+        workingDirectory: tempDir.path,
+      );
+      await firstPipeline.run(options: const StepOptions());
+      expect(step.runCount, 1);
+
+      // Now run --dry-run with identical inputs. Without dry-run state
+      // isolation the matching hash would skip the step; with isolation
+      // the step runs again.
+      final secondPipeline = Pipeline(
+        [step],
+        config,
+        logger,
+        workingDirectory: tempDir.path,
+      );
+      await secondPipeline.run(options: const StepOptions(dryRun: true));
+      expect(
+        step.runCount,
+        2,
+        reason: 'dry-run must not consult the real-run resume cache',
+      );
+    });
+
     test('emits a <== step_name skipped marker on the skip path', () async {
       // First run populates state.
       final step = _FakeStep(

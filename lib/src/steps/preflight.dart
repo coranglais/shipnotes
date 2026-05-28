@@ -316,6 +316,15 @@ class PreflightStep extends Step {
           .any((l) => l.trim() == '.shipnotes/' || l.trim() == '.shipnotes');
       if (has) return;
     }
+    if (context.options.dryRun) {
+      // Dry-run never mutates user files. Surface the would-prompt as
+      // info so the user knows the gap exists; real run will offer to
+      // fix it.
+      context.logger.info(
+        '  [dry-run] would prompt to add .shipnotes/ to .gitignore.',
+      );
+      return;
+    }
     if (context.options.skipConfirmation) {
       context.logger.warn(
         '.shipnotes/ is not listed in .gitignore. '

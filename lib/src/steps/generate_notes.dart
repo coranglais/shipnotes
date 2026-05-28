@@ -1,7 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
 
+import '../config.dart';
 import '../formatters/output_formatter.dart';
 import '../formatters/play_store_formatter.dart';
 import '../llm/anthropic_provider.dart';
@@ -142,10 +145,36 @@ class GenerateNotesStep extends Step {
     }
 
     final newVersion = versionOut['new_version'] as String;
+
+    // Under --dry-run, redirect output to a self-cleaning preview
+    // directory (`.shipnotes/dry-run/`) instead of the real
+    // version-keyed release-notes path. The version number still
+    // appears in the notes *content* via the prompt template — only
+    // the on-disk location differs. Clearing the directory first
+    // guarantees every dry-run yields a fresh preview with no stale
+    // locale files from a prior run.
+    final OutputConfig effectiveConfig;
+    if (context.options.dryRun) {
+      final dryRunDir = Directory(
+        p.join(context.workingDirectory, '.shipnotes', 'dry-run'),
+      );
+      if (dryRunDir.existsSync()) {
+        await dryRunDir.delete(recursive: true);
+      }
+      effectiveConfig = OutputConfig(
+        formatter: context.config.output.formatter,
+        directory: p.join('.shipnotes', 'dry-run'),
+        filenamePattern: context.config.output.filenamePattern,
+        locales: context.config.output.locales,
+      );
+    } else {
+      effectiveConfig = context.config.output;
+    }
+
     final files = await formatter.write(
       localeToNotes: localeToNotes,
       version: newVersion,
-      config: context.config.output,
+      config: effectiveConfig,
       // Always soft-write at this stage — the hard check moves up the
       // stack to HumanReviewStep, which re-reads files from disk (so
       // user edits via $EDITOR are honored) and respects
