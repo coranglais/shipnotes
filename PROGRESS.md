@@ -4,7 +4,7 @@ This is the living status document for shipnotes. Claude Code updates it after e
 
 ## Current status
 
-**Phase:** V1 complete + Pre-V1 polish complete. All four Pre-V1 polish tasks have landed (Windows process spawning, OutputFormatter ownership, robust length validation, parting message on abort/dry-run). V1 Readiness Audit blocker #3 (unsafe `--dry-run`) resolved 2026-05-28 via the compute-early / write-late split. Two of three audit blockers remain (README install/invocation + Dart SDK requirement).
+**Phase:** V1 complete + Pre-V1 polish complete. All four Pre-V1 polish tasks have landed (Windows process spawning, OutputFormatter ownership, robust length validation, parting message on abort/dry-run). All three V1 Readiness Audit blockers resolved 2026-05-28: dry-run correctness via the compute-early / write-late split (earlier same-day), README install/invocation + Dart SDK requirement via the new Getting Started section (later same-day).
 
 **Next:** V1 acceptance — finish the Cuando dry-run validation. If it lands clean, V1 is ready to ship.
 
@@ -189,9 +189,8 @@ without me) / **should-fix** (rough edge that would cost confidence) /
 
 ### Summary
 
-- **Blockers: 2** (down from 3 — `--dry-run` correctness blocker
-  resolved 2026-05-28). Remaining: README missing install + invocation
-  guidance; Dart SDK requirement not stated.
+- **Blockers: 0** (down from 3 — all resolved 2026-05-28; see
+  "Resolved" sections below).
 - **Should-fix: ~12.** Mostly README/example-config gaps, polish-era
   doc-vs-code drift, and a handful of code polish items
   (`--version`, friendly missing-config error, consistent exception
@@ -258,6 +257,64 @@ All 141 tests pass; `dart analyze` and `dart format` clean.
   `.shipnotes/dry-run-state/` directory. Not built because the
   stateless-preview model is simpler and there's no demonstrated need
   yet.
+
+### Resolved (2026-05-28) — README Getting Started
+
+Two of three blockers were the same fix: README documented credentials
+and nothing else. Now there's a Getting Started flow grounded in the
+actual code (re-read for every fact — SDK constraint from
+`pubspec.yaml`, flag list from `bin/shipnotes.dart`, config fields from
+`lib/src/config.dart` + `example/shipnotes.yaml`, runtime behaviors
+from the step implementations).
+
+New README sections, in order:
+
+- **Prerequisites** — Dart SDK 3.5.0+ (< 4.0.0), a Flutter project with
+  the expected layout, an Anthropic API key.
+- **Install** — clone + `dart pub get`. The implicit `dart run`
+  invocation contract from PROGRESS's follow-up note is now in the
+  README.
+- **Credentials** — `SHIPNOTES_ANTHROPIC_KEY` (existing content,
+  retitled and expanded to mention the friendly missing-key error).
+- **Configure your project** — required vs. optional fields from
+  `example/shipnotes.yaml`, the 6-locale built-in map limit,
+  `arb_directory` + `arb_template` pairing rule, the formatter-owned
+  500-char limit.
+- **First run** — dry-run + `--skip-confirmation` as the on-ramp,
+  then the real-run invocation with what the human-review pause does.
+- **Flags** — table covering every flag the code accepts. Includes
+  `--allow-over-limit` (a polish-task addition that had been invisible
+  to doc-only readers).
+
+Single commit: `docs: add Getting Started to README`. Tests
+unchanged (141 passing); `dart analyze` and `dart format` clean.
+
+**Editorial flags for human review:**
+
+1. **Tagline + "What it does" + "Why" left untouched.** The audit's
+   §1 "What shipnotes is" finding said the first paragraph should
+   say *what / who / what problem* together; the current tagline is
+   what-only and "Why" carries the audience + problem. Reasonable to
+   either tighten the tagline to subsume "What it does" or leave the
+   three-section flow as-is. Worth a human pass.
+2. **Install path documents only `dart run` from a clone.** Did NOT
+   document `dart pub global activate --source path .` — strictly
+   accurate to the PROGRESS follow-up note ("V1 explicitly targets
+   `dart run`") and to what the V1 acceptance test exercises, but
+   `pub global activate` would likely work too since asset loading
+   uses `Isolate.resolvePackageUri` and that survives `pub global
+   run`. Untested. Conservative choice; could be revisited if a user
+   wants a globally-installed `shipnotes` command.
+3. **Surprises surfaced while writing.** The 6-locale built-in map
+   limit (`en, es, fr, ca, ru, cs`) is real friction — a user
+   configuring `de` discovers it at step 4 of their first run, not
+   at config-load time. The README mentions it under Configure so
+   the discovery happens early. Likewise the `arb_directory` +
+   `arb_template` pairing requirement: error fires inside preflight,
+   not inside config validation. Both are runtime-not-load-time
+   checks; both are now flagged in the doc but not changed in code.
+   Either could be promoted to config-load validation later if it
+   matters.
 
 ## Task status
 

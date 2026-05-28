@@ -12,7 +12,31 @@ shipnotes runs a nine-step release pipeline against a Flutter project: preflight
 
 Indie Flutter developers who ship to the Play Store lose hours per release to the same repetitive dance: version bumping, tagging, writing release notes in several languages, uploading an AAB. shipnotes exists to make that dance a single command. It was built for the Cuando app first, with a generic extension path planned once V1 has seen real-world use.
 
-## Configuration
+## Prerequisites
+
+- **Dart SDK 3.5.0 or newer** (and below 4.0.0). Matches the `environment:` constraint in `pubspec.yaml`. Check with `dart --version`.
+- **A Flutter project to run shipnotes against.** It needs a `pubspec.yaml` with a `version: X.Y.Z` (or `X.Y.Z+N`) line, a `main` or `master` release branch, and `git`/`dart`/`flutter` on `PATH`. Preflight invokes all three.
+- **An Anthropic API key.** Provision one at <https://console.anthropic.com/settings/keys>. Use a key dedicated to shipnotes (see Credentials below).
+
+## Install
+
+shipnotes is not yet published to pub.dev. V1 runs from a clone via `dart run`:
+
+```sh
+git clone https://github.com/<your-fork>/shipnotes.git
+cd shipnotes
+dart pub get
+```
+
+Invoke against your target project's config:
+
+```sh
+dart run bin/shipnotes.dart /path/to/your-flutter-app/shipnotes.yaml
+```
+
+The positional argument is the path (absolute or relative) to the target project's `shipnotes.yaml`. shipnotes treats that file's parent directory as the target repo root for every subprocess and file operation. If you omit the argument the CLI defaults to `./shipnotes.yaml` in the current directory.
+
+## Credentials
 
 shipnotes reads its Anthropic API key from the `SHIPNOTES_ANTHROPIC_KEY` environment variable. Set it before invoking the CLI:
 
@@ -27,9 +51,64 @@ $env:SHIPNOTES_ANTHROPIC_KEY = "sk-ant-..."
 export SHIPNOTES_ANTHROPIC_KEY=sk-ant-...
 ```
 
-Provision the key at <https://console.anthropic.com/settings/keys>.
-
 Use a key dedicated to shipnotes rather than reusing one master key across multiple tools. Per-tool keys make it easy to rotate, revoke, or audit usage for one tool without disrupting others, and they avoid silent collision with any other tool that reads the conventional `ANTHROPIC_API_KEY` name.
+
+If the variable is missing or empty, preflight and the LLM provider both abort with a multi-line message including the platform-specific syntax above and the provisioning URL.
+
+## Configure your project
+
+shipnotes is driven by a single YAML file in your target project's root: `shipnotes.yaml`. Copy `example/shipnotes.yaml` as a starting point:
+
+```sh
+cp /path/to/shipnotes/example/shipnotes.yaml /path/to/your-flutter-app/shipnotes.yaml
+```
+
+Fields you must set for your project:
+
+- `app.name`, `app.description`, `app.audience` — passed to the LLM to frame the release notes.
+- `output.directory` — where real-run release notes land. The `{version}` placeholder is interpolated at write time. (Dry-run output lives elsewhere; see [Dry-run](#dry-run).)
+- `output.locales` — ISO codes you want notes generated in. V1 ships a built-in human-name map covering `en`, `es`, `fr`, `ca`, `ru`, `cs`. Unknown codes throw at runtime with a pointer to extend the map in `lib/src/steps/generate_notes.dart`.
+- `pipeline.build_command` and `pipeline.build_output` — the Flutter build command for your project, and the path the resulting AAB lands at.
+
+Optional fields with sensible defaults:
+
+- `commit_source.skip_prefixes` — conventional-commit types excluded from release notes. Empty by default; the example excludes `chore`, `refactor`, `test`, `docs`, `ci`, `build`.
+- `pipeline.require_clean_git`, `require_main_branch`, `run_dart_analyze`, `run_dart_format_check`, `run_tests`, `run_arb_consistency_check` — each preflight check defaults to `true`. Set to `false` per check to skip.
+- `pipeline.arb_directory` + `arb_template` — set both to enable the ARB consistency check. Leaving `arb_directory` unset skips the check entirely; setting it without `arb_template` is an error.
+- `llm.model` (default `claude-opus-4-7`), `llm.max_tokens` (default `2000`).
+
+`output.formatter` is `play_store` in V1 — the only formatter shipped. Per-locale character budget (500 chars) is owned by the formatter, not configurable from YAML.
+
+## First run
+
+Run a dry-run first. It calls the Anthropic API (spends tokens) so you can review the real release notes shipnotes would generate, but it mutates nothing the parting message can't tell you how to discard — see [Dry-run](#dry-run) below.
+
+```sh
+dart run bin/shipnotes.dart /path/to/your-flutter-app/shipnotes.yaml --dry-run --skip-confirmation
+```
+
+`--skip-confirmation` bypasses the human-review pause so the preview runs end-to-end without waiting on stdin. Review the generated notes in `.shipnotes/dry-run/{locale}.txt` against the commits that landed since the last release tag.
+
+When the preview looks good, drop the flags and run for real:
+
+```sh
+dart run bin/shipnotes.dart /path/to/your-flutter-app/shipnotes.yaml
+```
+
+The pipeline pauses once after generating notes; type `yes` (case-insensitive) to confirm. shipnotes then bumps `pubspec.yaml`, commits the bump together with the release-note files, tags, pushes with `--follow-tags`, and runs the build. Upload is a stub in V1 — the run prints the AAB path and exits with a manual-action notice.
+
+## Flags
+
+| Flag | Description |
+|---|---|
+| `--version-bump=patch\|minor\|major` | Which semver component to bump. Defaults to `patch`. |
+| `--force` | Clear all persisted pipeline state before running. Every step re-runs from scratch. |
+| `--force-step=N` | Clear state from step `N` (1–9) onward. Useful for "redo the generate-notes step but keep everything before it." |
+| `--verbose` | Debug-level logging, including captured subprocess output. |
+| `--dry-run` | Preview the release without irreversible side effects. Still spends API tokens; writes the preview to `.shipnotes/dry-run/`. See [Dry-run](#dry-run). |
+| `--skip-confirmation` | Skip the human-review pause. Intended for CI / automated runs. |
+| `--allow-over-limit` | Allow per-locale release notes that exceed the formatter's character budget even after LLM retries fail to converge. Off by default. |
+| `--help`, `-h` | Print usage and exit. |
 
 ## Dry-run
 
