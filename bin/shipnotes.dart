@@ -161,13 +161,9 @@ Future<void> main(List<String> argv) async {
       logger,
       workingDirectory: workingDirectory,
     );
-    await pipeline.run(options: options);
+    final result = await pipeline.run(options: options);
     if (options.dryRun) {
-      _printParting(
-        logger,
-        workingDirectory,
-        'Dry run complete. No commits made.',
-      );
+      _printDryRunSummary(logger, result);
     }
     exit(0);
   } catch (e) {
@@ -193,4 +189,39 @@ void _printParting(Logger logger, String workingDirectory, String context) {
   if (!message.hasArtifacts) return;
   logger.info('');
   logger.info(message.render());
+}
+
+/// Prints a closing summary after a successful `--dry-run`. Sources
+/// what the dry-run *would have done* from step outputs — the
+/// parting-message helper can't serve here because dry-runs skip
+/// state writes entirely, so its state-file inspection returns
+/// nothing.
+void _printDryRunSummary(Logger logger, PipelineResult result) {
+  final versionBump = result.stepOutputs['version_bump'];
+  final previousVersion = versionBump?['previous_version'] as String?;
+  final newVersion = versionBump?['new_version'] as String?;
+  final notes =
+      ((result.stepOutputs['generate_notes']?['files_written'] as List?) ??
+              const [])
+          .cast<String>();
+
+  logger.info('');
+  logger.info('========================================');
+  logger.info('  Dry run complete');
+  logger.info('========================================');
+  if (newVersion != null) {
+    final from = previousVersion != null ? ' (from $previousVersion)' : '';
+    logger.info('  Version preview: $newVersion$from');
+    logger.info('  (pubspec.yaml was NOT modified)');
+  }
+  if (notes.isNotEmpty) {
+    logger.info('  Notes preview (.shipnotes/dry-run/):');
+    for (final path in notes) {
+      logger.info('    - $path');
+    }
+  }
+  logger.info('');
+  logger.info('  No commit, tag, push, build, or upload happened.');
+  logger.info('  Re-run without --dry-run when ready to ship.');
+  logger.info('========================================');
 }

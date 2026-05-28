@@ -191,14 +191,15 @@ without me) / **should-fix** (rough edge that would cost confidence) /
 
 - **Blockers: 0** (down from 3 — all resolved 2026-05-28; see
   "Resolved" sections below).
-- **Should-fix: ~7 open** (down from ~12 — doc-drift cluster and
-  `SummarizeStep` aspirational comment resolved 2026-05-28; see
-  "Resolved" sections below). Remaining open: README/example-config
-  doc gaps not covered by Getting Started, `--version` flag,
-  friendly missing-config error, consistent exception classes,
-  two load-time validation gaps (unknown locale at runtime,
-  `arb_directory` without `arb_template`), success-path dry-run
-  parting being effectively dead code (see flag below).
+- **Should-fix: ~6 open** (down from ~12 — doc-drift cluster,
+  `SummarizeStep` aspirational comment, and the silent dry-run exit
+  all resolved 2026-05-28; see "Resolved" sections below). Remaining
+  open: README/example-config doc gaps not covered by Getting Started,
+  `--version` flag, friendly missing-config error, consistent
+  exception classes, two load-time validation gaps (unknown locale at
+  runtime, `arb_directory` without `arb_template`), `SummarizeStep`
+  prints a mildly misleading "Release summary" box under `--dry-run`
+  (see flag in the dry-run summary section below).
 - **Nice-to-have: ~4.**
 
 **One-line assessment:** V1 is close on code and not close on docs —
@@ -320,8 +321,42 @@ readiness audit, plus the SummarizeStep aspirational-comment finding.
   dead code — the user sees only the startup "Dry-run mode:" notice,
   not a closing "Dry run complete." line. Behavior is reasonable
   (startup notice already covers the preview destination), but the
-  dead-code path is worth deleting or repurposing. Not fixed in this
-  pass (out of scope — docs only).
+  dead-code path is worth deleting or repurposing. **Resolved
+  2026-05-28** via `fix: print dry-run summary instead of silent exit`
+  — see the "Dry-run closing summary" section below.
+
+### Resolved (2026-05-28) — Dry-run closing summary
+
+Replaced the dead `_printParting(...)` call on the dry-run success
+path with `_printDryRunSummary(logger, result)`, which pulls the
+preview details directly from `PipelineResult.stepOutputs` (no
+state-file inspection — dry-runs don't write state). The closing
+block surfaces:
+
+- A clear `Dry run complete` headline.
+- The computed next version with the previous version for context,
+  plus an explicit note that pubspec.yaml was NOT modified.
+- The list of preview-note paths in `.shipnotes/dry-run/`.
+- A reminder that no commit/tag/push/build/upload happened.
+- A pointer to re-run without `--dry-run` when ready.
+
+`_printParting` itself is unchanged — still serves the failure-path
+and real-run abort cases.
+
+**Discovered while implementing — flagged for triage, not fixed here:**
+
+- `SummarizeStep` prints a `Release summary` box as the pipeline's
+  step 9 under `--dry-run` too, and it reads `tag` from
+  `commit_and_tag`'s outputs (set to `v{version}` in the dry-run
+  branch even though no tag was actually created) and `artifact` from
+  `build`'s outputs (set to the would-be path with
+  `artifact_size_bytes: 0` even though no artifact exists). Net
+  effect: the user sees a mildly misleading "Release summary" box
+  immediately before the new "Dry run complete" closing block. My
+  closing block now provides the corrective final word, but a clean
+  fix would gate the misleading lines on `dry_run != true` inside
+  `SummarizeStep` (a one-method edit). Out of scope for the
+  bin-only change requested; added to should-fix.
 
 ### Resolved (2026-05-28) — README Getting Started
 
