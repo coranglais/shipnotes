@@ -351,6 +351,99 @@ pipeline:
       },
     );
 
+    test(
+      'unknown locale code throws at load time with supported-list hint',
+      () async {
+        final configPath = await writeConfig('''
+app:
+  name: A
+  description: B
+  audience: C
+
+version_source:
+  type: pubspec
+  path: pubspec.yaml
+
+commit_source:
+  type: git
+
+output:
+  formatter: play_store
+  directory: release_notes/
+  locales: [en, de, ja]
+
+llm:
+  provider: anthropic
+
+pipeline:
+  build_command: echo build
+  build_output: out.aab
+''');
+
+        await expectLater(
+          ShipnotesConfig.load(configPath),
+          throwsA(
+            isA<ConfigException>()
+                .having((e) => e.message, 'message', contains('de'))
+                .having((e) => e.message, 'message', contains('ja'))
+                .having((e) => e.message, 'message', contains('Supported'))
+                .having((e) => e.message, 'message', contains('localeNames'))
+                .having((e) => e.path, 'path', 'output'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'arb_directory without arb_template throws at load time',
+      () async {
+        final configPath = await writeConfig('''
+app:
+  name: A
+  description: B
+  audience: C
+
+version_source:
+  type: pubspec
+  path: pubspec.yaml
+
+commit_source:
+  type: git
+
+output:
+  formatter: play_store
+  directory: release_notes/
+  locales: [en]
+
+llm:
+  provider: anthropic
+
+pipeline:
+  build_command: echo build
+  build_output: out.aab
+  arb_directory: lib/l10n/
+''');
+
+        await expectLater(
+          ShipnotesConfig.load(configPath),
+          throwsA(
+            isA<ConfigException>()
+                .having(
+                  (e) => e.message,
+                  'message',
+                  contains('arb_template'),
+                )
+                .having(
+                  (e) => e.message,
+                  'message',
+                  contains('arb_directory'),
+                )
+                .having((e) => e.path, 'path', 'pipeline'),
+          ),
+        );
+      },
+    );
+
     test('example/shipnotes.yaml loads successfully (smoke test)', () async {
       final examplePath = p.join(
         Directory.current.path,

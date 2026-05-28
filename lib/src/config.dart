@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:yaml/yaml.dart';
 
+import 'llm/locale_names.dart';
+
 /// Thrown when `shipnotes.yaml` is missing, malformed, or contains
 /// unknown / invalid keys. [path] points at the YAML location of the
 /// offending key when known (e.g., `"app"`, `"pipeline.upload"`).
@@ -169,6 +171,22 @@ class OutputConfig {
       '{locale}.txt',
     );
     final locales = s.requiredStringList('locales');
+    // Validate at load time so misconfigured locales surface before
+    // preflight — otherwise the user pays the preflight cost (which can
+    // include a slow `flutter test`) before hitting the runtime check
+    // in step 4.
+    final unknownLocales =
+        locales.where((l) => !localeNames.containsKey(l)).toList();
+    if (unknownLocales.isNotEmpty) {
+      final supported = (localeNames.keys.toList()..sort()).join(', ');
+      throw ConfigException(
+        "Unknown locale code(s) in 'locales': "
+        '${unknownLocales.join(", ")}. Supported: $supported. To add '
+        'support for a new locale, add it to localeNames in '
+        'lib/src/llm/locale_names.dart.',
+        path: path,
+      );
+    }
     s.ensureNoExtras();
     return OutputConfig(
       formatter: formatter,
@@ -298,6 +316,18 @@ class PipelineConfig {
     );
     final arbDirectory = s.optionalString('arb_directory');
     final arbTemplate = s.optionalString('arb_template');
+    // Validate at load time so the pairing failure surfaces before
+    // preflight runs — otherwise the user pays the preflight cost only
+    // to be told a config field was missing.
+    if (arbDirectory != null && arbTemplate == null) {
+      throw ConfigException(
+        "Field 'arb_template' is required when 'arb_directory' is "
+        "set. Either name the source-of-truth .arb file (e.g., "
+        "'app_en.arb'), or remove 'arb_directory' to disable the ARB "
+        'consistency check.',
+        path: path,
+      );
+    }
     final buildCommand = s.requiredString('build_command');
     final buildOutput = s.requiredString('build_output');
     final uploadMap = s.optionalMap('upload');

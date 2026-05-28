@@ -9,6 +9,7 @@ import '../formatters/output_formatter.dart';
 import '../formatters/play_store_formatter.dart';
 import '../llm/anthropic_provider.dart';
 import '../llm/llm_provider.dart';
+import '../llm/locale_names.dart';
 import '../llm/prompt_template.dart';
 import 'step.dart';
 
@@ -32,18 +33,6 @@ class GenerateNotesStep extends Step {
   /// `_maxRetries = 2`, the total budget is 1 initial + 2 retries = 3
   /// LLM calls.
   static const _maxRetries = 2;
-
-  /// Map of ISO locale codes to their human-readable language names.
-  /// Lives at the top of this file per the plan. Unknown codes in a
-  /// user's config are rejected with a clear message (see [_buildValues]).
-  static const localeNames = <String, String>{
-    'en': 'English',
-    'es': 'Spanish',
-    'fr': 'French',
-    'ca': 'Catalan',
-    'ru': 'Russian',
-    'cs': 'Czech',
-  };
 
   final LLMProvider? _explicitProvider;
   final OutputFormatter? _explicitFormatter;
@@ -236,12 +225,15 @@ the JSON object with no preamble and no markdown fences.
     List<Map> commits,
     OutputFormatter formatter,
   ) {
+    // Config validation in `OutputConfig._fromYaml` should have caught
+    // this already; this is defense-in-depth for direct constructor use
+    // (e.g., tests that hand-build `OutputConfig`).
     final locales = context.config.output.locales;
     final unknown = locales.where((l) => !localeNames.containsKey(l)).toList();
     if (unknown.isNotEmpty) {
       throw StateError(
         'Unknown locale code(s): ${unknown.join(", ")}. '
-        'Add them to GenerateNotesStep.localeNames in generate_notes.dart.',
+        'Add them to localeNames in lib/src/llm/locale_names.dart.',
       );
     }
     final localesHuman = locales.map((l) => localeNames[l]!).join(', ');
