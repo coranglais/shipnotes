@@ -191,14 +191,13 @@ without me) / **should-fix** (rough edge that would cost confidence) /
 
 - **Blockers: 0** (down from 3 — all resolved 2026-05-28; see
   "Resolved" sections below).
-- **Should-fix: ~5 open** (down from ~12 — doc-drift cluster,
-  `SummarizeStep` aspirational comment, silent dry-run exit, and
-  `SummarizeStep` phantom dry-run lines all resolved 2026-05-28; see
-  "Resolved" sections below). Remaining open: README/example-config
-  doc gaps not covered by Getting Started, `--version` flag, friendly
-  missing-config error, consistent exception classes, two load-time
-  validation gaps (unknown locale at runtime, `arb_directory` without
-  `arb_template`).
+- **Should-fix: 1 open** (down from ~12 — all other should-fix items
+  resolved 2026-05-28). Remaining open: consistent exception classes
+  (raw `StateError` from operational failures in `BuildStep`,
+  `CommitAndTagStep`, `GenerateNotesStep`) — deferred to V1.1 as
+  internal code quality, not user-blocking. Also deferred (not
+  abandoned): populating `CHANGELOG.md` with a 1.0.0 entry when
+  pubspec.yaml bumps from `0.0.1`.
 - **Nice-to-have: ~4.**
 
 **One-line assessment:** V1 is close on code and not close on docs —
@@ -208,6 +207,83 @@ succeeding (it documents the API key and not much else). Two or three
 focused doc passes (install + invocation, config field reference,
 scope honesty about non-goals + stubbed upload) plus closing the
 dry-run safety gap would clear the runway.
+
+### Resolved (2026-05-28) — Load-time config validation
+
+`fix: validate locales and arb pairing at config load`. Two checks
+moved from runtime to `ShipnotesConfig.load`:
+
+- **Unknown locale codes** — `localeNames` extracted from
+  `GenerateNotesStep` to a shared `lib/src/llm/locale_names.dart`
+  constant so `OutputConfig._fromYaml` can validate against the same
+  source of truth. Adding a locale is now a single-edit change.
+  Error names the offending code(s), lists the supported set, and
+  points at the file to edit. The runtime check in
+  `GenerateNotesStep` is kept as defense-in-depth for direct
+  constructor use (tests hand-build `OutputConfig`).
+- **`arb_directory` without `arb_template`** — pairing check added
+  to `PipelineConfig._fromYaml`. Error names both fields and offers
+  both sides of the fix.
+
+Tests: two new cases in `config_test.dart`. 144 tests pass.
+
+### Resolved (2026-05-28) — README scope honesty
+
+`docs: surface upload-stub and scope limits in README`. Two small
+additions:
+
+- "What it does": qualified `upload` as `upload (stubbed in V1 —
+  see below)` so the limitation lands in the same sentence as the
+  pipeline list.
+- New "What it doesn't do" section between "Why" and
+  "Prerequisites" — Flutter/Android only, no iOS/App Store, no
+  CHANGELOG parsing, no ARB/translation management beyond release
+  notes, not a general CI tool, not a multi-project orchestrator,
+  Anthropic-only LLM, upload-is-manual. Single paragraph, plain
+  language. Pulled from DESIGN.md §Non-goals.
+
+### Resolved (2026-05-28) — First-touch polish sweep
+
+`fix: small first-touch UX improvements`. Five items bundled — each
+too small for its own commit, all in the same "first invocation
+shouldn't feel rough" category:
+
+- **`--version` / `-V` flag.** Added to the arg parser; prints
+  `shipnotes <version>` and exits 0. Version sourced at runtime
+  from `pubspec.yaml` via `Isolate.resolvePackageUri` (mirroring
+  the prompt-asset loading pattern in `PromptTemplate.loadFromAsset`),
+  so a `pubspec.yaml` version bump propagates automatically with no
+  drift. Falls back to `'unknown'` under AOT compile rather than
+  crashing. Helper lives in `lib/src/version.dart` so it's
+  unit-testable; new `test/version_test.dart` asserts the helper
+  returns the value declared in `pubspec.yaml`.
+- **Friendly missing-config error.** Bare `Config file not found:
+  ...` replaced with a multi-line message that names the path
+  tried, suggests copying `example/shipnotes.yaml`, and points at
+  the README's "Configure your project" section.
+- **Inline comments in `example/shipnotes.yaml`.** One comment
+  block per section header marking required vs optional, plus
+  brief field purpose where non-obvious. Sparing — README is still
+  the source of truth.
+- **`--force-step=foo` error consistency.** Bespoke `int.tryParse`
+  validation path now prints `parser.usage` after the error line,
+  matching the existing `FormatException` path for arg-parse errors.
+- **Double-prefix error messages.** New `_formatException` helper
+  strips the runtime-type prefix from exception `toString` output,
+  so `error: PreflightException: Preflight failed: tests` becomes
+  `error: Preflight failed: tests`. Raw Dart errors whose
+  `toString` doesn't follow the `TypeName: ` convention (e.g.,
+  `StateError`) are unchanged — that's part of the consistent-
+  exception-classes work tracked for V1.1.
+
+145 tests pass (was 144 + 1 new). `dart analyze` clean; `dart
+format` clean.
+
+**V1 readiness audit closed.** Blocker count 0/3; should-fix count
+~12 → 1 (the remaining item is internal code quality, deferred to
+V1.1). shipnotes is ready for V1 declaration — version bump from
+`0.0.1` to `1.0.0` in `pubspec.yaml`, a `1.0.0` entry in
+`CHANGELOG.md`, and the push.
 
 ### Resolved (2026-05-28) — `--dry-run` is now actually safe
 

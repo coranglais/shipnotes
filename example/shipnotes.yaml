@@ -1,31 +1,47 @@
 # Example shipnotes config for the Cuando app.
 # Drop a file like this at the root of the target project.
+#
+# Required fields must be set; optional fields fall back to the
+# defaults documented on `ShipnotesConfig` in lib/src/config.dart.
+# See the README's "Configure your project" section for context.
 
+# Identity context for the LLM prompt (all required).
 app:
   name: Cuando
   description: A multi-item event logger for tracking when things happen.
   audience: end users (mostly non-technical), friendly tone
 
+# Where the version lives and how to find it (all required).
 version_source:
   type: pubspec
   path: pubspec.yaml
 
+# How commits flow into release notes.
 commit_source:
   type: git
+  # Optional: filter out conventional-commit types that aren't user-visible.
   skip_prefixes: [chore, refactor, test, docs, ci, build]
+  # Optional (default false): include commit body, not just subject.
   include_body: false
 
+# Output formatter and locales. Locales are validated at load time
+# against the known set in lib/src/llm/locale_names.dart.
 output:
   formatter: play_store
   directory: release_notes/v{version}/
+  # Optional (default "{locale}.txt"): file naming pattern.
   filename_pattern: "{locale}.txt"
   locales: [en, es, fr, ca, ru, cs]
 
+# LLM provider. V1 ships `anthropic` only.
 llm:
   provider: anthropic
+  # Optional: defaults are claude-opus-4-7 and 2000.
   model: claude-opus-4-7
   max_tokens: 2000
 
+# Pipeline checks and actions. Each preflight flag defaults to true;
+# build_command and build_output are required.
 pipeline:
   require_clean_git: true
   require_main_branch: true
@@ -33,12 +49,18 @@ pipeline:
   run_dart_format_check: true
   run_tests: true
   run_arb_consistency_check: true
+  # Optional: set arb_directory + arb_template together to enable the
+  # ARB consistency check, or omit both to skip it. Setting only one
+  # is rejected at load time.
   arb_directory: lib/l10n/
   arb_template: app_en.arb
 
   build_command: flutter build appbundle --release
   build_output: build/app/outputs/bundle/release/app-release.aab
 
+  # Upload is stubbed in V1 — `enabled: false` is the only supported
+  # value. The V2 fields below are commented out so the strict
+  # unknown-key check doesn't reject them.
   upload:
     enabled: false
     # Future fields (V2):

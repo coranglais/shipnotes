@@ -13,6 +13,7 @@ import 'package:shipnotes/src/steps/step.dart';
 import 'package:shipnotes/src/steps/summarize.dart';
 import 'package:shipnotes/src/steps/upload.dart';
 import 'package:shipnotes/src/steps/version_bump.dart';
+import 'package:shipnotes/src/version.dart';
 
 const _versionBumpMap = <String, VersionBump>{
   'patch': VersionBump.patch,
@@ -70,6 +71,13 @@ Future<void> main(List<String> argv) async {
       defaultsTo: false,
       negatable: false,
       help: 'Show this help and exit.',
+    )
+    ..addFlag(
+      'version',
+      abbr: 'V',
+      defaultsTo: false,
+      negatable: false,
+      help: 'Print shipnotes version and exit.',
     );
 
   ArgResults parsed;
@@ -94,6 +102,12 @@ Future<void> main(List<String> argv) async {
     exit(0);
   }
 
+  if (parsed['version'] as bool) {
+    final version = await readShipnotesVersion();
+    stdout.writeln('shipnotes $version');
+    exit(0);
+  }
+
   final configPath =
       parsed.rest.isNotEmpty ? parsed.rest.first : 'shipnotes.yaml';
   final verbose = parsed['verbose'] as bool;
@@ -104,7 +118,9 @@ Future<void> main(List<String> argv) async {
   if (forceStepRaw != null) {
     final parsedInt = int.tryParse(forceStepRaw);
     if (parsedInt == null || parsedInt < 1 || parsedInt > 9) {
-      stderr.writeln('Error: --force-step must be an integer 1-9.');
+      stderr.writeln('Error: --force-step must be an integer 1-9.\n');
+      stderr.writeln('Usage: shipnotes [path/to/shipnotes.yaml] [options]\n');
+      stderr.writeln(parser.usage);
       exit(1);
     }
     forceFromStep = parsedInt;
@@ -121,7 +137,18 @@ Future<void> main(List<String> argv) async {
 
   final configFile = File(configPath);
   if (!configFile.existsSync()) {
-    logger.error('Config file not found: $configPath');
+    logger.error(
+      'Config file not found: $configPath\n'
+      '\n'
+      'shipnotes expects a YAML config at the path you provide, or at '
+      './shipnotes.yaml if no path is given. A complete example lives at '
+      'example/shipnotes.yaml in this repo. To get started:\n'
+      '\n'
+      '  cp example/shipnotes.yaml /path/to/your-flutter-app/shipnotes.yaml\n'
+      '\n'
+      'See the README "Configure your project" section for the field '
+      'reference.',
+    );
     exit(1);
   }
   final workingDirectory = configFile.absolute.parent.path;
@@ -167,14 +194,27 @@ Future<void> main(List<String> argv) async {
     }
     exit(0);
   } catch (e) {
-    logger.error('$e');
+    logger.error(_formatException(e));
     _printParting(
       logger,
       workingDirectory,
-      'Pipeline aborted: $e',
+      'Pipeline aborted: ${_formatException(e)}',
     );
     exit(1);
   }
+}
+
+/// Strips the runtime-type prefix that Dart exception `toString`s
+/// commonly emit. A `PreflightException` with message `Preflight
+/// failed: tests` would otherwise surface as `error: PreflightException:
+/// Preflight failed: tests` — two prefixes for one error. After
+/// stripping the user sees `error: Preflight failed: tests`. Raw
+/// Dart errors (e.g., `StateError`) whose `toString` doesn't follow
+/// the `TypeName: ` convention are returned unchanged.
+String _formatException(Object e) {
+  final text = e.toString();
+  final prefix = '${e.runtimeType}: ';
+  return text.startsWith(prefix) ? text.substring(prefix.length) : text;
 }
 
 /// Prints a parting message describing what was written but not
