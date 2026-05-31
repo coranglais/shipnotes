@@ -40,6 +40,8 @@ dart run bin/shipnotes.dart /path/to/your-flutter-app/shipnotes.yaml
 
 The positional argument is the path (absolute or relative) to the target project's `shipnotes.yaml`. shipnotes treats that file's parent directory as the target repo root for every subprocess and file operation. If you omit the argument the CLI defaults to `./shipnotes.yaml` in the current directory.
 
+shipnotes is designed for `dart run` invocation. AOT compilation (`dart compile exe`) is not supported — prompt template assets and the version string aren't bundled into compiled binaries.
+
 ## Credentials
 
 shipnotes reads its Anthropic API key from the `SHIPNOTES_ANTHROPIC_KEY` environment variable. Set it before invoking the CLI:
