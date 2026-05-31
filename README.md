@@ -2,7 +2,7 @@
 
 Automated release preparation for Flutter apps: git commits become multi-locale release notes, wrapped in a nine-step pipeline.
 
-**Status:** V1 in development — not yet published.
+**Status:** V1.0.0 released 2026-05-31.
 
 ## What it does
 

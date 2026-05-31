@@ -1,6 +1,6 @@
 name: shipnotes
 description: Automated release preparation for Flutter apps; git commits become multi-locale release notes, wrapped in a nine-step pipeline.
-version: 0.0.1
+version: 1.0.0
 
 environment:
   sdk: '>=3.5.0 <4.0.0'

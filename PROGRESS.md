@@ -4,9 +4,11 @@ This is the living status document for shipnotes. Claude Code updates it after e
 
 ## Current status
 
-**Phase:** V1 complete + Pre-V1 polish complete. All four Pre-V1 polish tasks have landed (Windows process spawning, OutputFormatter ownership, robust length validation, parting message on abort/dry-run). All three V1 Readiness Audit blockers resolved 2026-05-28: dry-run correctness via the compute-early / write-late split (earlier same-day), README install/invocation + Dart SDK requirement via the new Getting Started section (later same-day).
+**Phase:** **V1.0.0 declared and pushed 2026-05-31.** `pubspec.yaml` bumped `0.0.1 → 1.0.0`, `CHANGELOG.md` has its first release entry, README Status line updated, commit `chore: declare V1.0.0` tagged `v1.0.0` and pushed with `--follow-tags`. The V1 Readiness Audit is fully closed (0 blockers, 0 should-fix beyond the one V1.1 deferral).
 
-**Next:** V1 acceptance — finish the Cuando dry-run validation. If it lands clean, V1 is ready to ship.
+**Deferred to V1.1 (not abandoned):** consistent exception classes — operational failures in `BuildStep`, `CommitAndTagStep`, and `GenerateNotesStep` still throw raw `StateError` rather than step-specific exception types. Internal code quality, not user-blocking.
+
+**History:** All four Pre-V1 polish tasks landed (Windows process spawning, OutputFormatter ownership, robust length validation, parting message on abort/dry-run). All three V1 Readiness Audit blockers resolved 2026-05-28: dry-run correctness via the compute-early / write-late split, README install/invocation + Dart SDK requirement via the Getting Started section. Remaining should-fix items (load-time config validation, README scope honesty, first-touch polish) closed 2026-05-28 across the audit-closing commit arc.
 
 ## V1 Readiness Audit (2026-05-20)
 
