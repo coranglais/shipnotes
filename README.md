@@ -93,7 +93,7 @@ Run a dry-run first. It calls the Anthropic API (spends tokens) so you can revie
 dart run bin/shipnotes.dart /path/to/your-flutter-app/shipnotes.yaml --dry-run --skip-confirmation
 ```
 
-`--skip-confirmation` bypasses the human-review pause so the preview runs end-to-end without waiting on stdin. Review the generated notes in `.shipnotes/dry-run/{locale}.txt` against the commits that landed since the last release tag.
+`--skip-confirmation` bypasses the human-review pause so the preview runs end-to-end without waiting on stdin. Review the generated notes in `.shipnotes/dry-run/{locale}.txt` against the commits that landed since the last release tag (any tag of the form `vX.Y.Z` or `vX.Y.Z+N`; if none exists, the whole history is used).
 
 Because LLMs are non-deterministic, the real run will generate notes that convey the same content but may differ in wording from the preview. Use the dry-run to confirm the commits are summarized correctly and the tone is right — not to lock in exact phrasing.
 
@@ -103,7 +103,7 @@ When the preview looks good, drop the flags and run for real:
 dart run bin/shipnotes.dart /path/to/your-flutter-app/shipnotes.yaml
 ```
 
-The pipeline pauses once after generating notes; type `yes` (case-insensitive) to confirm. shipnotes then bumps `pubspec.yaml`, commits the bump together with the release-note files, tags, pushes with `--follow-tags`, and runs the build. Upload is a stub in V1 — the run prints the AAB path and exits with a manual-action notice.
+The pipeline pauses once after generating notes; type `yes` (case-insensitive) to confirm. shipnotes then bumps `pubspec.yaml`, commits the bump together with the release-note files, tags the commit `v{version}` with the build number included (for example `v1.0.1+4`), pushes with `--follow-tags`, and runs the build. Upload is a stub in V1 — the run prints the AAB path and exits with a manual-action notice.
 
 Each locale's release notes must fit the formatter's per-locale character budget (500 characters for Play Store). When the LLM's first response exceeds the limit for any locale, shipnotes retries up to two more times asking only for shortened versions of the offending locales. If retries don't converge, files are written anyway and the human-review pause surfaces a warning naming each locale and its actual/max length. The pause then re-reads each file from disk and enforces the budget before continuing — `--skip-confirmation` does NOT bypass this check; use `--allow-over-limit` to ship over-budget content explicitly.
 

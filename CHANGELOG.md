@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] — 2026-09-08
+
+### Fixed
+
+- The previous-release tag lookup now accepts tags with a build-number suffix (`v1.0.1+4`), matching the `v{version}` shape the commit-and-tag step writes. Before this fix the lookup pattern anchored at the patch number, so a tag written by shipnotes itself was never matched and every release after the first silently generated notes from the repo's entire history instead of failing. The bug was invisible because the integration test performs a single release, so the previous-tag path was never exercised against a tag shipnotes had written; the source tests only seeded bare `vX.Y.Z` tags. Tags keep the build number; the pattern was loosened rather than the tag changed.
+
 ## [1.0.0] — 2026-05-31
 
 First public release.
