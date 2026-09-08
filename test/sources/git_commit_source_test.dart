@@ -87,6 +87,29 @@ void main() {
       expect(tag, 'v1.1.0');
     });
 
+    test(
+      'lastReleaseTag matches the +N shape CommitAndTagStep writes and '
+      'sorts it above older bare and +N tags',
+      () async {
+        // Regression: the default pattern used to anchor at the patch
+        // number, so a tag written by shipnotes itself (v{version} with
+        // the pubspec build number) was never matched and every release
+        // after the first fell back to full-history notes.
+        await addCommit('feat: first');
+        await addTag('v1.0.0');
+        await addCommit('feat: second');
+        await addTag('v1.0.0+3');
+        await addCommit('feat: third');
+        await addTag('v1.0.1+3');
+        await addCommit('feat: fourth');
+        await addTag('v1.0.1+4');
+        final tag = await source.lastReleaseTag();
+        expect(tag, 'v1.0.1+4');
+        final commits = await source.commitsSince(tag);
+        expect(commits, isEmpty);
+      },
+    );
+
     test('lastReleaseTag returns null when no tags match', () async {
       await addCommit('feat: first');
       // No tags at all.

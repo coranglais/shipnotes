@@ -68,9 +68,14 @@ class GitCommitSource implements CommitSource {
     return commits;
   }
 
+  /// The default [pattern] accepts both `v1.2.3` and `v1.2.3+45`. The
+  /// pipeline's `CommitAndTagStep` writes tags as `v{version}` with the
+  /// pubspec build number included, so the suffix must be optional here
+  /// or a shipnotes-written tag would never be found on the next run and
+  /// every release after the first would silently collect full history.
   @override
   Future<String?> lastReleaseTag({
-    String pattern = r'^v\d+\.\d+\.\d+$',
+    String pattern = r'^v\d+\.\d+\.\d+(\+\d+)?$',
   }) async {
     final result = await runProcess(
       'git',
