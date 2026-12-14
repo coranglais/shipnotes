@@ -17,6 +17,9 @@ build/
 # shipnotes' own state (in case the tool is ever run against this repo)
 .shipnotes/
 
+# Claude Code per-user settings (shared .claude/ files may be committed)
+.claude/settings.local.json
+
 # Editors and IDEs
 .idea/
 .vscode/
