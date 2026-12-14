@@ -145,3 +145,14 @@ Combine with `--skip-confirmation` to preview non-interactively.
 ## Design
 
 See [DESIGN.md](DESIGN.md) for architecture, non-goals, and the extension-seam design.
+
+## Development
+
+```sh
+dart pub get
+dart analyze
+dart format --output=none --set-exit-if-changed .
+dart test
+```
+
+All tests run offline: the Anthropic API is mocked, and the integration test drives the full pipeline against a throwaway git repo with a local bare remote. You need `git` and `dart` on `PATH`; Flutter is not required.
