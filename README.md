@@ -27,7 +27,7 @@ shipnotes is Flutter and Play Store-oriented; iOS and App Store Connect aren't s
 shipnotes is not yet published to pub.dev. V1 runs from a clone via `dart run`:
 
 ```sh
-git clone https://github.com/<your-fork>/shipnotes.git
+git clone https://github.com/coranglais/shipnotes.git
 cd shipnotes
 dart pub get
 ```
