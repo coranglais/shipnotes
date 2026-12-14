@@ -10,7 +10,7 @@ Built for indie Flutter developers who ship to the Play Store, shipnotes runs a 
 
 ## Why
 
-Indie Flutter developers who ship to the Play Store lose hours per release to the same repetitive dance: version bumping, tagging, writing release notes in several languages, uploading an AAB. shipnotes exists to make that dance a single command. It was built for the Cuando app first, with a generic extension path planned once V1 has seen real-world use.
+Indie Flutter developers who ship to the Play Store lose hours per release to the same repetitive dance: version bumping, tagging, writing release notes in several languages, uploading an AAB. shipnotes exists to make that dance a single command. It was built first for Cuando, the author's Flutter event-logging app for Android (pre-launch), with a generic extension path planned once V1 has seen real-world use.
 
 ## What it doesn't do
 
