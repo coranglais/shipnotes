@@ -156,3 +156,7 @@ dart test
 ```
 
 All tests run offline: the Anthropic API is mocked, and the integration test drives the full pipeline against a throwaway git repo with a local bare remote. You need `git` and `dart` on `PATH`; Flutter is not required.
+
+## How this was built
+
+shipnotes was designed by its author and implemented by Claude Code. The author wrote the design ([DESIGN.md](DESIGN.md)) and the task-by-task plan ([IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)), signed off on a recon pass before each task, and reviewed the result. Claude Code wrote the code and tests against the plan and kept [PROGRESS.md](PROGRESS.md) as the running log: recon notes, decisions, deviations from the plan, and the audits that preceded each release.
