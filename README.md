@@ -73,7 +73,7 @@ Fields you must set for your project:
 
 - `app.name`, `app.description`, `app.audience` — passed to the LLM to frame the release notes.
 - `output.directory` — where real-run release notes land. The `{version}` placeholder is interpolated at write time. (Dry-run output lives elsewhere; see [Dry-run](#dry-run).)
-- `output.locales` — ISO codes you want notes generated in. V1 ships a built-in human-name map covering `en`, `es`, `fr`, `ca`, `ru`, `cs`. Unknown codes throw at runtime with a pointer to extend the map in `lib/src/steps/generate_notes.dart`.
+- `output.locales` — ISO codes you want notes generated in. V1 ships a built-in human-name map covering `en`, `es`, `fr`, `ca`, `ru`, `cs`. Unknown codes are rejected when the config is loaded, before any step runs; the error lists the supported set. To add a locale, extend the map in `lib/src/llm/locale_names.dart`.
 - `pipeline.build_command` and `pipeline.build_output` — the Flutter build command for your project, and the path the resulting AAB lands at.
 
 Optional fields with sensible defaults:
