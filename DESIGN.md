@@ -105,16 +105,6 @@ Defaults are applied at load time and documented in doc comments on the `Shipnot
 
 Test coverage is enforced by convention, not measurement. The acceptance criterion for each task explicitly lists the tests required.
 
-## Blog arc
-
-This project exists partly to generate material for a dev blog. Three planned posts, roughly corresponding to project milestones:
-
-1. *"Automating Flutter release notes in six languages with Claude"* — drafted when Task 8 (generate notes + human review) is complete. The hook is the LLM-powered localization pipeline.
-2. *"Designing a release pipeline I actually trust"* — drafted when the full V1 is done. About preflight gates, resumability, and the human-review pause.
-3. *"Making it generic: what changed between shipnotes V1 and V2"* — drafted after using V1 on 2–3 real Cuando releases, before the V2 refactor.
-
-Blog-worthiness is a real consideration when weighing design choices. Where a more elegant design would make for a worse post, elegance wins — but where two elegant designs exist, the one with more story is preferred.
-
 ## License
 
 MIT. Permissive, no commercial restrictions. If the project grows into something commercially valuable, a later dual-license is possible but not planned.
