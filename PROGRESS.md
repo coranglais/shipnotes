@@ -2,6 +2,8 @@
 
 This is the living status document for shipnotes. Claude Code updates it after every task. For architecture see `DESIGN.md`; for the task plan see `IMPLEMENTATION_PLAN.md`.
 
+> **Note for readers (added 2026-12-14).** This is the working log, kept as it was written; entries are not revised after the fact. The repository was private until December 2026. Its history was rewritten on 2026-12-14 to change the author email, so every commit hash changed; hashes cited in this file were updated to the new ones at that time.
+
 ## Current status
 
 **Phase:** **V1.0.0 declared and pushed 2026-05-31.** `pubspec.yaml` bumped `0.0.1 → 1.0.0`, `CHANGELOG.md` has its first release entry, README Status line updated, commit `chore: declare V1.0.0` tagged `v1.0.0` and pushed with `--follow-tags`. The V1 Readiness Audit is fully closed (0 blockers, 0 should-fix beyond the one V1.1 deferral).
