@@ -48,10 +48,18 @@ parser should not treat any entry here as a claim about the present.
 `backlog-template-v1.3`). One item, 001 (preflight-hook), entered from a design
 conversation and tree-checked at entry against `lib/src/pipeline.dart`,
 `lib/src/steps/preflight.dart`, `lib/src/steps/commit_and_tag.dart`,
-`lib/src/steps/step.dart`, and `bin/shipnotes.dart` at commit a6a04e1. Nothing
+`lib/src/steps/step.dart`, and `bin/shipnotes.dart` at commit 6b68ce8. Nothing
 was inherited from `PROGRESS.md` or `DESIGN.md`; the deferrals recorded there
 (V1.1 exception classes, AOT distribution, a no-token dry-run, dry-run
 resumability) stay where they are until triaged into items. No conflicts.
+
+**2026-12-14 — Commit references corrected:** the repository's history was
+rewritten on 2026-12-14 to change the author email, which changed every commit
+hash. The one hash cited in this file, in the 2026-10-30 entry above and in
+001 (preflight-hook)'s `verified` field, was replaced with its post-rewrite
+equivalent (same commit, `docs: declare V1.0.1 released`). This is the one
+edit made to an earlier Log entry; nothing else in it changed. No item's
+status, fields, or claims changed.
 
 ---
 
@@ -221,7 +229,7 @@ it is the first item here.
 - **verify:** a consuming project's checker script that exits nonzero stops the release before any tag or build; `--allow-gate <id> --reason <text>` lets the same release proceed and the id and reason appear in the release tag message; a checker that exits zero is a no-op
 - **source:** design conversation, 2026-09-25
 - **entered:** 2026-10-30
-- **verified:** 2026-10-30 — no hook point exists. `lib/src/pipeline.dart:50-92` runs the step list in order with no pre-step or pre-irreversible seam; the list is fixed at `bin/shipnotes.dart:174-184`, preflight first. `lib/src/steps/preflight.dart:134-160` runs only shipnotes-defined, config-gated checks; nothing under `lib/` or `bin/` runs an external script (no `hook`, `checker`, or `stage` identifier). The first irreversible step is `CommitAndTagStep.run`, `lib/src/steps/commit_and_tag.dart:103-119` (pubspec write, commit, tag, push); its tag message is the fixed `Release $tag` at line 82, which is where a waiver reason would be recorded. `StepOptions` (`lib/src/steps/step.dart:58-85`) and the arg parser (`bin/shipnotes.dart:25-81`) carry no gate or stage fields. Checked at commit a6a04e1.
+- **verified:** 2026-10-30 — no hook point exists. `lib/src/pipeline.dart:50-92` runs the step list in order with no pre-step or pre-irreversible seam; the list is fixed at `bin/shipnotes.dart:174-184`, preflight first. `lib/src/steps/preflight.dart:134-160` runs only shipnotes-defined, config-gated checks; nothing under `lib/` or `bin/` runs an external script (no `hook`, `checker`, or `stage` identifier). The first irreversible step is `CommitAndTagStep.run`, `lib/src/steps/commit_and_tag.dart:103-119` (pubspec write, commit, tag, push); its tag message is the fixed `Release $tag` at line 82, which is where a waiver reason would be recorded. `StepOptions` (`lib/src/steps/step.dart:58-85`) and the arg parser (`bin/shipnotes.dart:25-81`) carry no gate or stage fields. Checked at commit 6b68ce8.
 
 Cuando's backlog carries a `gates` field naming the release track an
 item must be resolved before (e.g. `gates: closed`). Nothing enforces

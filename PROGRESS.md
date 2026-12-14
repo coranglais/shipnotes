@@ -8,7 +8,7 @@ This is the living status document for shipnotes. Claude Code updates it after e
 
 **Phase:** **V1.0.0 declared and pushed 2026-05-31.** `pubspec.yaml` bumped `0.0.1 → 1.0.0`, `CHANGELOG.md` has its first release entry, README Status line updated, commit `chore: declare V1.0.0` tagged `v1.0.0` and pushed with `--follow-tags`. The V1 Readiness Audit is fully closed (0 blockers, 0 should-fix beyond the one V1.1 deferral).
 
-**V1.0.1 declared 2026-09-10.** Patch release carrying one fix: `GitCommitSource.lastReleaseTag`'s default pattern anchored at the patch number (`^v\d+\.\d+\.\d+$`) while `CommitAndTagStep` writes tags as `v{version}` with the pubspec build number (`v1.0.1+4`). The docs said `v{version}` without stating whether `{version}` carries `+N`, and the two implementations resolved that in opposite directions. Consequence: the first release worked (no tags yet), but every release after it would have found no prior tag and silently generated notes from the whole history — wrong output, not a crash. The suite missed it because the source tests seed bare `vX.Y.Z` tags and the integration test performs a single release, so the previous-tag path was never exercised against a tag shipnotes itself wrote. Decision: tags keep the build number; the pattern was loosened to `^v\d+\.\d+\.\d+(\+\d+)?$` (`b9b2962`, with a regression test seeding the exact `+N` ladder and confirming `-version:refname` sort order). Docs pinned the tag format (`a814cd0`), `pubspec.yaml` bumped `1.0.0 → 1.0.1` (`14611bc`), declaration surfaces updated and commit tagged `v1.0.1`. Found during recon ahead of the first real Cuando run, before any release had hit the bug.
+**V1.0.1 declared 2026-09-10.** Patch release carrying one fix: `GitCommitSource.lastReleaseTag`'s default pattern anchored at the patch number (`^v\d+\.\d+\.\d+$`) while `CommitAndTagStep` writes tags as `v{version}` with the pubspec build number (`v1.0.1+4`). The docs said `v{version}` without stating whether `{version}` carries `+N`, and the two implementations resolved that in opposite directions. Consequence: the first release worked (no tags yet), but every release after it would have found no prior tag and silently generated notes from the whole history — wrong output, not a crash. The suite missed it because the source tests seed bare `vX.Y.Z` tags and the integration test performs a single release, so the previous-tag path was never exercised against a tag shipnotes itself wrote. Decision: tags keep the build number; the pattern was loosened to `^v\d+\.\d+\.\d+(\+\d+)?$` (`7e7368e`, with a regression test seeding the exact `+N` ladder and confirming `-version:refname` sort order). Docs pinned the tag format (`58f6150`), `pubspec.yaml` bumped `1.0.0 → 1.0.1` (`0d69978`), declaration surfaces updated and commit tagged `v1.0.1`. Found during recon ahead of the first real Cuando run, before any release had hit the bug.
 
 **Deferred to V1.1 (not abandoned):** consistent exception classes — operational failures in `BuildStep`, `CommitAndTagStep`, and `GenerateNotesStep` still throw raw `StateError` rather than step-specific exception types. Internal code quality, not user-blocking.
 
@@ -396,7 +396,7 @@ readiness audit, plus the SummarizeStep aspirational-comment finding.
 - `bin/shipnotes.dart:163-169` still calls `_printParting` after a
   successful dry-run with the context `"Dry run complete. No commits
   made."`, but `_printParting` short-circuits when `hasArtifacts` is
-  false, and after the dry-run state-isolation fix (commit `81e7f5b`)
+  false, and after the dry-run state-isolation fix (commit `79e2197`)
   dry-runs never write the state files the parting message inspects.
   Net effect: the success-path dry-run parting message is effectively
   dead code — the user sees only the startup "Dry-run mode:" notice,
@@ -795,7 +795,7 @@ Followed the recon plan as confirmed. No deviations beyond what the recon flagge
 
 **`example/shipnotes.yaml`.** Single line removed.
 
-**DESIGN.md / README.md.** DESIGN.md's OutputFormatter extension-seam paragraph was already added in the earlier docs commit (`e12d02e`) — accurately describes the new architecture without edits. README.md has no per-locale-limit mention; no change needed.
+**DESIGN.md / README.md.** DESIGN.md's OutputFormatter extension-seam paragraph was already added in the earlier docs commit (`9717cef`) — accurately describes the new architecture without edits. README.md has no per-locale-limit mention; no change needed.
 
 **Cross-repo Cuando reminder (NOT part of this commit).** The Cuando repo's own `shipnotes.yaml` still has `max_chars_per_locale: 500` and will throw the migration error on its next ship run. Remove that line in the Cuando repo before the next Cuando release. Different repo, separate manual step.
 
