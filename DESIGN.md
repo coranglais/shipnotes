@@ -8,7 +8,7 @@ A Dart CLI tool that automates app release preparation. It turns git commits int
 
 Target users: indie developers publishing Flutter apps who want a repeatable, trustworthy release process.
 
-The tool is designed to be useful for Cuando first, generic-ready second. The author's expectation is that V1 is used privately against one or two apps, and V2 (potentially published to pub.dev) happens after real-world use reveals what's missing.
+The tool is designed to be useful for Cuando first, generic-ready second. The author's expectation is that V1 is used against one or two of the author's own apps, and V2 (potentially published to pub.dev) happens after real-world use reveals what's missing.
 
 ## Non-goals
 
