@@ -277,7 +277,7 @@ couples a general tool to one project's document format and because
 - **verify:** README has a short sample section showing the commit subjects that went in and the generated notes for at least two locales; the notes are byte-for-byte what a real `--dry-run` wrote to `.shipnotes/dry-run/{locale}.txt`, and the section says which app and shipnotes version produced them
 - **source:** pre-publication audit, 2026-12-14
 - **entered:** 2026-12-14
-- **verified:** 2026-12-14 — `README.md` has no sample or example-output section (headings run What it does … Dry-run, Design, Development, How this was built). The only note text in the tree is test data: `test/integration/full_pipeline_test.dart:365-375` is a hand-written mock response, and the step tests use stubs such as `'short'` / `'corto'`.
+- **verified:** 2026-12-14 — `README.md` has no sample or example-output section (headings run What it does … Dry-run, Design, Development, How this was built). The only note text in the tree is test data: `test/integration/full_pipeline_test.dart:366-377` is a hand-written mock response, and the step tests use stubs such as `'short'` / `'corto'`.
 
 The README's main claim is that commits become release notes in several
 languages, and a reader has to take that on trust: there is no example of
