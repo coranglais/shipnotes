@@ -2,7 +2,7 @@
 
 Automated release preparation for Flutter apps: git commits become multi-locale release notes, wrapped in a nine-step pipeline.
 
-**Status:** V1.0.1 released 2026-09-10.
+**Status:** V1.0.1 (2026-09-10). Validated by end-to-end dry-runs against a real Flutter app; not yet used for a production release. Commit, tag, push and build are exercised by the integration test only. The upload step is stubbed: shipnotes builds the AAB and prints its path, and the upload to Play Console is manual.
 
 ## What it does
 
