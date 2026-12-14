@@ -18,7 +18,7 @@ shipnotes is Flutter and Play Store-oriented; iOS and App Store Connect aren't s
 
 ## Prerequisites
 
-- **Dart SDK 3.5.0 or newer** (and below 4.0.0). Matches the `environment:` constraint in `pubspec.yaml`. Check with `dart --version`.
+- **Dart SDK 3.9.0 or newer** (and below 4.0.0). 3.9.0 is the minimum required by the locked dependencies in `pubspec.lock`, and matches the `environment:` constraint in `pubspec.yaml`. Development and testing are on Dart 3.11. Check with `dart --version`.
 - **A Flutter project to run shipnotes against.** It needs a `pubspec.yaml` with a `version: X.Y.Z` (or `X.Y.Z+N`) line, a `main` or `master` release branch, and `git`/`dart`/`flutter` on `PATH`. Preflight invokes all three.
 - **An Anthropic API key.** Provision one at <https://console.anthropic.com/settings/keys>. Use a key dedicated to shipnotes (see Credentials below).
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Minimum Dart SDK raised from 3.5.0 to 3.9.0. The committed `pubspec.lock` already required 3.9.0, so the locked dependency set was never usable on an older SDK; the `pubspec.yaml` constraint and the README now state the real requirement. Raising the constraint also moves the package to Dart language version 3.9, so the source was reformatted to the formatter's current style (no behaviour change).
+
 ## [1.0.1] — 2026-09-10
 
 ### Fixed
