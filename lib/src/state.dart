@@ -18,18 +18,18 @@ class StepState {
   });
 
   Map<String, dynamic> toJson() => {
-        'step': step,
-        'ran_at': ranAt.toIso8601String(),
-        'inputs_hash': inputsHash,
-        'outputs': outputs,
-      };
+    'step': step,
+    'ran_at': ranAt.toIso8601String(),
+    'inputs_hash': inputsHash,
+    'outputs': outputs,
+  };
 
   factory StepState.fromJson(Map<String, dynamic> json) => StepState(
-        step: json['step'] as String,
-        ranAt: DateTime.parse(json['ran_at'] as String),
-        inputsHash: json['inputs_hash'] as String,
-        outputs: (json['outputs'] as Map).cast<String, dynamic>(),
-      );
+    step: json['step'] as String,
+    ranAt: DateTime.parse(json['ran_at'] as String),
+    inputsHash: json['inputs_hash'] as String,
+    outputs: (json['outputs'] as Map).cast<String, dynamic>(),
+  );
 }
 
 /// Reads, writes, and clears per-step state under

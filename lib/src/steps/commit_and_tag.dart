@@ -30,8 +30,8 @@ class CommitAndTagStep extends Step {
   CommitAndTagStep({
     proc.ProcessRunner? runProcess,
     VersionSource? versionSource,
-  })  : _runProcessOverride = runProcess,
-        _explicitVersionSource = versionSource;
+  }) : _runProcessOverride = runProcess,
+       _explicitVersionSource = versionSource;
 
   Future<ProcessResult> _run(
     StepContext context,
@@ -87,8 +87,9 @@ class CommitAndTagStep extends Step {
     final versionFile = context.config.versionSource.path;
 
     if (context.options.dryRun) {
-      context.logger
-          .info('  [dry-run] would: write version $newVersion to $versionFile');
+      context.logger.info(
+        '  [dry-run] would: write version $newVersion to $versionFile',
+      );
       context.logger.info('  [dry-run] would: git add $versionFile $notesDir');
       context.logger.info('  [dry-run] would: git commit -m "$message"');
       context.logger.info('  [dry-run] would: git tag -a $tag -m "$message"');
@@ -110,9 +111,7 @@ class CommitAndTagStep extends Step {
 
     final headResult = await _run(context, 'git', const ['rev-parse', 'HEAD']);
     if (headResult.exitCode != 0) {
-      throw StateError(
-        'git rev-parse HEAD failed: ${headResult.stderr}',
-      );
+      throw StateError('git rev-parse HEAD failed: ${headResult.stderr}');
     }
     final sha = (headResult.stdout as String).trim();
 

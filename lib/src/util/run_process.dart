@@ -13,35 +13,38 @@ import '../logger.dart';
 /// is a *test seam*. Production code paths bypass the seam when they
 /// need the helper's extra parameters — see [runProcess] and the
 /// `_run`/`_runStreaming` dispatchers in each step.
-typedef ProcessRunner = Future<ProcessResult> Function(
-  String executable,
-  List<String> arguments, {
-  String? workingDirectory,
-});
+typedef ProcessRunner =
+    Future<ProcessResult> Function(
+      String executable,
+      List<String> arguments, {
+      String? workingDirectory,
+    });
 
 /// Test-only signature for the underlying [Process.run] implementation,
 /// exposing `runInShell` so the `runProcess` unit tests can assert that
 /// `runInShell: Platform.isWindows` is forwarded correctly. Not part of
 /// the public surface — only [debugSetProcessRunImpl] uses it.
-typedef ProcessRunImpl = Future<ProcessResult> Function(
-  String executable,
-  List<String> arguments, {
-  String? workingDirectory,
-  Encoding? stdoutEncoding,
-  Encoding? stderrEncoding,
-  required bool runInShell,
-});
+typedef ProcessRunImpl =
+    Future<ProcessResult> Function(
+      String executable,
+      List<String> arguments, {
+      String? workingDirectory,
+      Encoding? stdoutEncoding,
+      Encoding? stderrEncoding,
+      required bool runInShell,
+    });
 
 /// Test-only signature for the underlying [Process.start] implementation,
 /// used by [runProcessStreaming]. Exposes `runInShell` so the streaming
 /// unit tests can assert the same `runInShell: Platform.isWindows`
 /// contract without spawning a real process.
-typedef ProcessStartImpl = Future<Process> Function(
-  String executable,
-  List<String> arguments, {
-  String? workingDirectory,
-  required bool runInShell,
-});
+typedef ProcessStartImpl =
+    Future<Process> Function(
+      String executable,
+      List<String> arguments, {
+      String? workingDirectory,
+      required bool runInShell,
+    });
 
 Future<ProcessResult> _defaultRunImpl(
   String executable,
@@ -50,28 +53,26 @@ Future<ProcessResult> _defaultRunImpl(
   Encoding? stdoutEncoding,
   Encoding? stderrEncoding,
   required bool runInShell,
-}) =>
-    Process.run(
-      executable,
-      arguments,
-      workingDirectory: workingDirectory,
-      stdoutEncoding: stdoutEncoding ?? systemEncoding,
-      stderrEncoding: stderrEncoding ?? systemEncoding,
-      runInShell: runInShell,
-    );
+}) => Process.run(
+  executable,
+  arguments,
+  workingDirectory: workingDirectory,
+  stdoutEncoding: stdoutEncoding ?? systemEncoding,
+  stderrEncoding: stderrEncoding ?? systemEncoding,
+  runInShell: runInShell,
+);
 
 Future<Process> _defaultStartImpl(
   String executable,
   List<String> arguments, {
   String? workingDirectory,
   required bool runInShell,
-}) =>
-    Process.start(
-      executable,
-      arguments,
-      workingDirectory: workingDirectory,
-      runInShell: runInShell,
-    );
+}) => Process.start(
+  executable,
+  arguments,
+  workingDirectory: workingDirectory,
+  runInShell: runInShell,
+);
 
 ProcessRunImpl _runImpl = _defaultRunImpl;
 ProcessStartImpl _startImpl = _defaultStartImpl;
@@ -194,9 +195,11 @@ Future<ProcessResult> runProcessStreaming(
   final exitCode = await process.exitCode;
   await stdoutDone;
   await stderrDone;
-  final outText =
-      (stdoutEncoding ?? systemEncoding).decode(stdoutBuf.takeBytes());
-  final errText =
-      (stderrEncoding ?? systemEncoding).decode(stderrBuf.takeBytes());
+  final outText = (stdoutEncoding ?? systemEncoding).decode(
+    stdoutBuf.takeBytes(),
+  );
+  final errText = (stderrEncoding ?? systemEncoding).decode(
+    stderrBuf.takeBytes(),
+  );
   return ProcessResult(process.pid, exitCode, outText, errText);
 }

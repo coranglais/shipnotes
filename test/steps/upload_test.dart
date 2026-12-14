@@ -42,41 +42,41 @@ class _CaptureSink implements IOSink {
 }
 
 ShipnotesConfig _config({required bool uploadEnabled}) => ShipnotesConfig(
-      app: const AppConfig(name: 'T', description: 'T', audience: 'T'),
-      versionSource: const VersionSourceConfig(
-        type: 'pubspec',
-        path: 'pubspec.yaml',
-      ),
-      commitSource: const CommitSourceConfig(
-        type: 'git',
-        skipPrefixes: [],
-        includeBody: false,
-      ),
-      output: const OutputConfig(
-        formatter: 'play_store',
-        directory: 'release_notes/',
-        filenamePattern: '{locale}.txt',
-        locales: ['en'],
-      ),
-      llm: const LlmConfig(
-        provider: 'anthropic',
-        model: 'claude-opus-4-7',
-        maxTokens: 2000,
-      ),
-      pipeline: PipelineConfig(
-        requireCleanGit: true,
-        requireMainBranch: true,
-        runDartAnalyze: true,
-        runDartFormatCheck: true,
-        runTests: true,
-        runArbConsistencyCheck: true,
-        arbDirectory: null,
-        arbTemplate: null,
-        buildCommand: 'echo',
-        buildOutput: 'out',
-        upload: UploadConfig(enabled: uploadEnabled),
-      ),
-    );
+  app: const AppConfig(name: 'T', description: 'T', audience: 'T'),
+  versionSource: const VersionSourceConfig(
+    type: 'pubspec',
+    path: 'pubspec.yaml',
+  ),
+  commitSource: const CommitSourceConfig(
+    type: 'git',
+    skipPrefixes: [],
+    includeBody: false,
+  ),
+  output: const OutputConfig(
+    formatter: 'play_store',
+    directory: 'release_notes/',
+    filenamePattern: '{locale}.txt',
+    locales: ['en'],
+  ),
+  llm: const LlmConfig(
+    provider: 'anthropic',
+    model: 'claude-opus-4-7',
+    maxTokens: 2000,
+  ),
+  pipeline: PipelineConfig(
+    requireCleanGit: true,
+    requireMainBranch: true,
+    runDartAnalyze: true,
+    runDartFormatCheck: true,
+    runTests: true,
+    runArbConsistencyCheck: true,
+    arbDirectory: null,
+    arbTemplate: null,
+    buildCommand: 'echo',
+    buildOutput: 'out',
+    upload: UploadConfig(enabled: uploadEnabled),
+  ),
+);
 
 void main() {
   group('UploadStep', () {
@@ -101,29 +101,26 @@ void main() {
       expect(stdoutText, contains('/tmp/app.aab'));
     });
 
-    test(
-      'enabled-but-stubbed logs the not-yet-implemented warning',
-      () async {
-        final stdoutSink = _CaptureSink();
-        final stderrSink = _CaptureSink();
-        final logger = Logger(sink: stdoutSink, errorSink: stderrSink);
-        final ctx = StepContext(
-          config: _config(uploadEnabled: true),
-          logger: logger,
-          previousOutputs: const {
-            'build': {'artifact_path': '/tmp/app.aab'},
-          },
-          options: const StepOptions(),
-          workingDirectory: '/tmp',
-        );
-        final out = await UploadStep().run(ctx);
-        expect(out['uploaded'], false);
-        expect(out['manual_action_required'], true);
-        // The not-yet-implemented message goes to stderr via warn().
-        final stderrText = stderrSink.lines.join('\n');
-        expect(stderrText, contains('not yet implemented'));
-        expect(stderrText, contains('developers.google.com/android-publisher'));
-      },
-    );
+    test('enabled-but-stubbed logs the not-yet-implemented warning', () async {
+      final stdoutSink = _CaptureSink();
+      final stderrSink = _CaptureSink();
+      final logger = Logger(sink: stdoutSink, errorSink: stderrSink);
+      final ctx = StepContext(
+        config: _config(uploadEnabled: true),
+        logger: logger,
+        previousOutputs: const {
+          'build': {'artifact_path': '/tmp/app.aab'},
+        },
+        options: const StepOptions(),
+        workingDirectory: '/tmp',
+      );
+      final out = await UploadStep().run(ctx);
+      expect(out['uploaded'], false);
+      expect(out['manual_action_required'], true);
+      // The not-yet-implemented message goes to stderr via warn().
+      final stderrText = stderrSink.lines.join('\n');
+      expect(stderrText, contains('not yet implemented'));
+      expect(stderrText, contains('developers.google.com/android-publisher'));
+    });
   });
 }

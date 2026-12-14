@@ -18,8 +18,9 @@ Future<String> readShipnotesVersion() async {
       Uri.parse('package:shipnotes/shipnotes.dart'),
     );
     if (libUri == null) return 'unknown';
-    final pubspecUri =
-        File.fromUri(libUri).parent.parent.uri.resolve('pubspec.yaml');
+    final pubspecUri = File.fromUri(
+      libUri,
+    ).parent.parent.uri.resolve('pubspec.yaml');
     final content = await File.fromUri(pubspecUri).readAsString();
     final yaml = loadYaml(content);
     if (yaml is! Map) return 'unknown';

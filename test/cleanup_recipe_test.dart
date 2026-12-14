@@ -15,9 +15,7 @@ Future<void> _writeState(
   String stepName,
   Map<String, Object?> outputs,
 ) async {
-  final stateDir = Directory(
-    p.join(workingDirectory, '.shipnotes', 'state'),
-  );
+  final stateDir = Directory(p.join(workingDirectory, '.shipnotes', 'state'));
   await stateDir.create(recursive: true);
   final file = File(p.join(stateDir.path, filename));
   await file.writeAsString(
@@ -41,28 +39,23 @@ void main() {
       });
     });
 
-    test(
-      'no .shipnotes/state — no artifacts, no cleanup commands',
-      () async {
-        final m = buildPartingMessage(
-          workingDirectory: tempDir.path,
-          exitContext: 'Pipeline failed at preflight.',
-        );
-        expect(m.hasArtifacts, isFalse);
-        expect(m.artifacts, isEmpty);
-        expect(m.cleanupCommands, isEmpty);
-        expect(m.exitContext, 'Pipeline failed at preflight.');
-        expect(m.render(), 'Pipeline failed at preflight.');
-      },
-    );
+    test('no .shipnotes/state — no artifacts, no cleanup commands', () async {
+      final m = buildPartingMessage(
+        workingDirectory: tempDir.path,
+        exitContext: 'Pipeline failed at preflight.',
+      );
+      expect(m.hasArtifacts, isFalse);
+      expect(m.artifacts, isEmpty);
+      expect(m.cleanupCommands, isEmpty);
+      expect(m.exitContext, 'Pipeline failed at preflight.');
+      expect(m.render(), 'Pipeline failed at preflight.');
+    });
 
     test('version-bump-only — pubspec in artifacts and cleanup', () async {
-      await _writeState(
-        tempDir.path,
-        '02_version_bump.json',
-        'version_bump',
-        {'previous_version': '0.1.1+2', 'new_version': '0.1.2+3'},
-      );
+      await _writeState(tempDir.path, '02_version_bump.json', 'version_bump', {
+        'previous_version': '0.1.1+2',
+        'new_version': '0.1.2+3',
+      });
 
       final m = buildPartingMessage(
         workingDirectory: tempDir.path,
@@ -134,10 +127,7 @@ void main() {
         // targets the version-specific subdirectory, never the
         // top-level release_notes/.
         expect(m.cleanupCommands, contains('rm -rf release_notes/v0.1.2+3'));
-        expect(
-          m.cleanupCommands,
-          isNot(contains('rm -rf release_notes/')),
-        );
+        expect(m.cleanupCommands, isNot(contains('rm -rf release_notes/')));
         expect(m.cleanupCommands, contains('rm -rf .shipnotes/state/'));
       },
     );
@@ -153,8 +143,9 @@ void main() {
           p.join(tempDir.path, 'release_notes', 'v0.1.0+1'),
         );
         await priorDir.create(recursive: true);
-        await File(p.join(priorDir.path, 'en.txt'))
-            .writeAsString('prior shipped notes');
+        await File(
+          p.join(priorDir.path, 'en.txt'),
+        ).writeAsString('prior shipped notes');
 
         final currentDir = Directory(
           p.join(tempDir.path, 'release_notes', 'v0.1.2+3'),
@@ -186,10 +177,7 @@ void main() {
         // Recipe targets v0.1.2+3, not v0.1.0+1, and not release_notes/
         // wholesale.
         expect(m.cleanupCommands, contains('rm -rf release_notes/v0.1.2+3'));
-        expect(
-          m.cleanupCommands.any((c) => c.contains('v0.1.0+1')),
-          isFalse,
-        );
+        expect(m.cleanupCommands.any((c) => c.contains('v0.1.0+1')), isFalse);
         expect(
           m.cleanupCommands.any((c) => c == 'rm -rf release_notes/'),
           isFalse,
@@ -222,11 +210,7 @@ void main() {
           tempDir.path,
           '06_commit_and_tag.json',
           'commit_and_tag',
-          {
-            'tag': 'v0.1.2+3',
-            'commit_sha': 'abc123',
-            'dry_run': false,
-          },
+          {'tag': 'v0.1.2+3', 'commit_sha': 'abc123', 'dry_run': false},
         );
 
         final m = buildPartingMessage(
@@ -244,12 +228,10 @@ void main() {
     test('dry-run commit_and_tag — artifacts still surfaced', () async {
       // Step 6 ran but in dry-run mode (no real commit). The
       // artifacts ARE leftovers and should be in the cleanup recipe.
-      await _writeState(
-        tempDir.path,
-        '02_version_bump.json',
-        'version_bump',
-        {'previous_version': '0.1.1+2', 'new_version': '0.1.2+3'},
-      );
+      await _writeState(tempDir.path, '02_version_bump.json', 'version_bump', {
+        'previous_version': '0.1.1+2',
+        'new_version': '0.1.2+3',
+      });
       await _writeState(
         tempDir.path,
         '06_commit_and_tag.json',
@@ -262,19 +244,14 @@ void main() {
         exitContext: 'Dry run complete. No commits made.',
       );
       expect(m.hasArtifacts, isTrue);
-      expect(
-        m.artifacts.single,
-        contains('pubspec.yaml'),
-      );
+      expect(m.artifacts.single, contains('pubspec.yaml'));
     });
 
     test('rendered output is shaped correctly', () async {
-      await _writeState(
-        tempDir.path,
-        '02_version_bump.json',
-        'version_bump',
-        {'previous_version': '0.1.1+2', 'new_version': '0.1.2+3'},
-      );
+      await _writeState(tempDir.path, '02_version_bump.json', 'version_bump', {
+        'previous_version': '0.1.1+2',
+        'new_version': '0.1.2+3',
+      });
       final m = buildPartingMessage(
         workingDirectory: tempDir.path,
         exitContext: 'Dry run complete. No commits made.',
@@ -282,10 +259,7 @@ void main() {
       final out = m.render();
       expect(out, startsWith('Dry run complete.'));
       expect(out, contains('Files written but not committed:'));
-      expect(
-        out,
-        contains('To resume: re-run shipnotes'),
-      );
+      expect(out, contains('To resume: re-run shipnotes'));
       expect(out, contains('To discard and start fresh:'));
       expect(out, contains('git checkout -- pubspec.yaml'));
     });

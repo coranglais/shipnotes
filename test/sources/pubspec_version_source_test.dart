@@ -20,7 +20,8 @@ void main() {
 
     Future<PubspecVersionSource> seedPubspec(String versionLine) async {
       final pubspecPath = p.join(tempDir.path, 'pubspec.yaml');
-      final content = '''
+      final content =
+          '''
 name: test_app
 description: A test app.
 $versionLine
@@ -43,7 +44,8 @@ dependencies:
       expect(
         await File(pubspecPath).readAsString(),
         before,
-        reason: 'nextVersion must not write — that is the whole point of '
+        reason:
+            'nextVersion must not write — that is the whole point of '
             'the compute/write split',
       );
       expect(
@@ -59,12 +61,14 @@ dependencies:
       expect(next, '1.3.0+46');
     });
 
-    test('nextVersion major resets minor and patch, increments build',
-        () async {
-      final source = await seedPubspec('version: 1.2.3+45');
-      final next = await source.nextVersion(VersionBump.major);
-      expect(next, '2.0.0+46');
-    });
+    test(
+      'nextVersion major resets minor and patch, increments build',
+      () async {
+        final source = await seedPubspec('version: 1.2.3+45');
+        final next = await source.nextVersion(VersionBump.major);
+        expect(next, '2.0.0+46');
+      },
+    );
 
     test('nextVersion on a build-less version stays build-less', () async {
       final source = await seedPubspec('version: 1.2.3');
@@ -72,8 +76,7 @@ dependencies:
       expect(next, '1.2.4');
     });
 
-    test(
-        'nextVersion + writeVersion together produce the expected on-disk '
+    test('nextVersion + writeVersion together produce the expected on-disk '
         'state', () async {
       final pubspecPath = p.join(tempDir.path, 'pubspec.yaml');
       final source = await seedPubspec('version: 1.2.3+45');

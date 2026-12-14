@@ -57,38 +57,38 @@ class _NullSink implements IOSink {
 }
 
 ShipnotesConfig _config() => const ShipnotesConfig(
-      app: AppConfig(name: 'T', description: 'T', audience: 'T'),
-      versionSource: VersionSourceConfig(type: 'pubspec', path: 'pubspec.yaml'),
-      commitSource: CommitSourceConfig(
-        type: 'git',
-        skipPrefixes: [],
-        includeBody: false,
-      ),
-      output: OutputConfig(
-        formatter: 'play_store',
-        directory: 'release_notes/v{version}/',
-        filenamePattern: '{locale}.txt',
-        locales: ['en'],
-      ),
-      llm: LlmConfig(
-        provider: 'anthropic',
-        model: 'claude-opus-4-7',
-        maxTokens: 2000,
-      ),
-      pipeline: PipelineConfig(
-        requireCleanGit: true,
-        requireMainBranch: true,
-        runDartAnalyze: true,
-        runDartFormatCheck: true,
-        runTests: true,
-        runArbConsistencyCheck: true,
-        arbDirectory: null,
-        arbTemplate: null,
-        buildCommand: 'echo build',
-        buildOutput: 'out.aab',
-        upload: UploadConfig(enabled: false),
-      ),
-    );
+  app: AppConfig(name: 'T', description: 'T', audience: 'T'),
+  versionSource: VersionSourceConfig(type: 'pubspec', path: 'pubspec.yaml'),
+  commitSource: CommitSourceConfig(
+    type: 'git',
+    skipPrefixes: [],
+    includeBody: false,
+  ),
+  output: OutputConfig(
+    formatter: 'play_store',
+    directory: 'release_notes/v{version}/',
+    filenamePattern: '{locale}.txt',
+    locales: ['en'],
+  ),
+  llm: LlmConfig(
+    provider: 'anthropic',
+    model: 'claude-opus-4-7',
+    maxTokens: 2000,
+  ),
+  pipeline: PipelineConfig(
+    requireCleanGit: true,
+    requireMainBranch: true,
+    runDartAnalyze: true,
+    runDartFormatCheck: true,
+    runTests: true,
+    runArbConsistencyCheck: true,
+    arbDirectory: null,
+    arbTemplate: null,
+    buildCommand: 'echo build',
+    buildOutput: 'out.aab',
+    upload: UploadConfig(enabled: false),
+  ),
+);
 
 StepContext _ctx({bool dryRun = false, String newVersion = '1.2.4+46'}) =>
     StepContext(
@@ -135,37 +135,39 @@ ProcessResult fail(int code, {String stderr = ''}) =>
 
 void main() {
   group('CommitAndTagStep', () {
-    test('happy path: write pubspec, add, commit, tag, rev-parse, push',
-        () async {
-      final rec = _Recorder({
-        'git add pubspec.yaml': ok(),
-        'git add release_notes/v1.2.4+46/': ok(),
-        'git commit -m Release v1.2.4+46': ok(),
-        'git tag -a v1.2.4+46 -m Release v1.2.4+46': ok(),
-        'git rev-parse HEAD': ok('abc123def\n'),
-        'git push --follow-tags': ok(),
-      });
-      final versionSource = _RecordingVersionSource();
-      final step = CommitAndTagStep(
-        runProcess: rec.run,
-        versionSource: versionSource,
-      );
-      final out = await step.run(_ctx());
-      expect(out['tag'], 'v1.2.4+46');
-      expect(out['commit_sha'], 'abc123def');
-      expect(out['dry_run'], false);
-      // The bumped version was written here, not at step 2.
-      expect(versionSource.writes, ['1.2.4+46']);
-      // Verify command sequence.
-      expect(rec.calls.map((c) => '${c.first} ${c[1]}').toList(), [
-        'git add',
-        'git add',
-        'git commit',
-        'git tag',
-        'git rev-parse',
-        'git push',
-      ]);
-    });
+    test(
+      'happy path: write pubspec, add, commit, tag, rev-parse, push',
+      () async {
+        final rec = _Recorder({
+          'git add pubspec.yaml': ok(),
+          'git add release_notes/v1.2.4+46/': ok(),
+          'git commit -m Release v1.2.4+46': ok(),
+          'git tag -a v1.2.4+46 -m Release v1.2.4+46': ok(),
+          'git rev-parse HEAD': ok('abc123def\n'),
+          'git push --follow-tags': ok(),
+        });
+        final versionSource = _RecordingVersionSource();
+        final step = CommitAndTagStep(
+          runProcess: rec.run,
+          versionSource: versionSource,
+        );
+        final out = await step.run(_ctx());
+        expect(out['tag'], 'v1.2.4+46');
+        expect(out['commit_sha'], 'abc123def');
+        expect(out['dry_run'], false);
+        // The bumped version was written here, not at step 2.
+        expect(versionSource.writes, ['1.2.4+46']);
+        // Verify command sequence.
+        expect(rec.calls.map((c) => '${c.first} ${c[1]}').toList(), [
+          'git add',
+          'git add',
+          'git commit',
+          'git tag',
+          'git rev-parse',
+          'git push',
+        ]);
+      },
+    );
 
     test('writes pubspec before the first git add', () async {
       final orderedEvents = <String>[];
@@ -202,34 +204,33 @@ void main() {
       expect(versionSource.writes, ['1.2.4+46']);
     });
 
-    test('dry-run: no subprocess calls, no pubspec write, output marked',
-        () async {
-      final rec = _Recorder(const {});
-      final versionSource = _RecordingVersionSource();
-      final step = CommitAndTagStep(
-        runProcess: rec.run,
-        versionSource: versionSource,
-      );
-      final out = await step.run(_ctx(dryRun: true));
-      expect(rec.calls, isEmpty);
-      expect(
-        versionSource.writes,
-        isEmpty,
-        reason: 'dry-run must not call writeVersion on the source',
-      );
-      expect(out['tag'], 'v1.2.4+46');
-      expect(out['commit_sha'], isNull);
-      expect(out['dry_run'], true);
-    });
+    test(
+      'dry-run: no subprocess calls, no pubspec write, output marked',
+      () async {
+        final rec = _Recorder(const {});
+        final versionSource = _RecordingVersionSource();
+        final step = CommitAndTagStep(
+          runProcess: rec.run,
+          versionSource: versionSource,
+        );
+        final out = await step.run(_ctx(dryRun: true));
+        expect(rec.calls, isEmpty);
+        expect(
+          versionSource.writes,
+          isEmpty,
+          reason: 'dry-run must not call writeVersion on the source',
+        );
+        expect(out['tag'], 'v1.2.4+46');
+        expect(out['commit_sha'], isNull);
+        expect(out['dry_run'], true);
+      },
+    );
 
     test('a failing git command aborts the step with its stderr', () async {
       final rec = _Recorder({
         'git add pubspec.yaml': ok(),
         'git add release_notes/v1.2.4+46/': ok(),
-        'git commit -m Release v1.2.4+46': fail(
-          1,
-          stderr: 'nothing to commit',
-        ),
+        'git commit -m Release v1.2.4+46': fail(1, stderr: 'nothing to commit'),
       });
       final step = CommitAndTagStep(
         runProcess: rec.run,
@@ -247,26 +248,28 @@ void main() {
       );
     });
 
-    test('throws if version_bump output is absent (out-of-order run)',
-        () async {
-      final rec = _Recorder(const {});
-      final step = CommitAndTagStep(
-        runProcess: rec.run,
-        versionSource: _RecordingVersionSource(),
-      );
-      final bareCtx = StepContext(
-        config: _config(),
-        logger: Logger(
-          level: LogLevel.error,
-          sink: _NullSink(),
-          errorSink: _NullSink(),
-        ),
-        previousOutputs: const {},
-        options: const StepOptions(),
-        workingDirectory: '/tmp',
-      );
-      await expectLater(step.run(bareCtx), throwsA(isA<StateError>()));
-    });
+    test(
+      'throws if version_bump output is absent (out-of-order run)',
+      () async {
+        final rec = _Recorder(const {});
+        final step = CommitAndTagStep(
+          runProcess: rec.run,
+          versionSource: _RecordingVersionSource(),
+        );
+        final bareCtx = StepContext(
+          config: _config(),
+          logger: Logger(
+            level: LogLevel.error,
+            sink: _NullSink(),
+            errorSink: _NullSink(),
+          ),
+          previousOutputs: const {},
+          options: const StepOptions(),
+          workingDirectory: '/tmp',
+        );
+        await expectLater(step.run(bareCtx), throwsA(isA<StateError>()));
+      },
+    );
   });
 }
 

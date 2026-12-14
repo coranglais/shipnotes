@@ -18,7 +18,7 @@ class BuildStep extends Step {
   final proc.ProcessRunner? _runProcessOverride;
 
   BuildStep({proc.ProcessRunner? runProcess})
-      : _runProcessOverride = runProcess;
+    : _runProcessOverride = runProcess;
 
   Future<ProcessResult> _run(
     StepContext context,

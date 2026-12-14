@@ -34,21 +34,20 @@ Future<void> main(List<String> argv) async {
       defaultsTo: false,
       help: 'Clear all pipeline state before running.',
     )
-    ..addOption(
-      'force-step',
-      help: 'Clear state from step N onward (1-9).',
-    )
+    ..addOption('force-step', help: 'Clear state from step N onward (1-9).')
     ..addFlag(
       'verbose',
       defaultsTo: false,
-      help: 'Enable debug-level logging, including captured subprocess '
+      help:
+          'Enable debug-level logging, including captured subprocess '
           'output for silent-capture call sites (git, dart analyze, dart '
           'format).',
     )
     ..addFlag(
       'dry-run',
       defaultsTo: false,
-      help: 'Preview a release without irreversible side effects. Still '
+      help:
+          'Preview a release without irreversible side effects. Still '
           'calls the Anthropic API (spends tokens) and writes notes to '
           '.shipnotes/dry-run/ for inspection. Skips pubspec mutation, '
           'commit, tag, push, build, and upload.',
@@ -61,7 +60,8 @@ Future<void> main(List<String> argv) async {
     ..addFlag(
       'allow-over-limit',
       defaultsTo: false,
-      help: 'Allow release notes that exceed the formatter per-locale length '
+      help:
+          'Allow release notes that exceed the formatter per-locale length '
           'limit even after LLM retries fail to bring them within budget. '
           'Off by default; intended for explicit override only.',
     )
@@ -91,12 +91,11 @@ Future<void> main(List<String> argv) async {
   }
 
   if (parsed['help'] as bool) {
-    stdout
-        .writeln('shipnotes — automated release preparation for Flutter apps');
-    stdout.writeln('');
     stdout.writeln(
-      'Usage: shipnotes [path/to/shipnotes.yaml] [options]',
+      'shipnotes — automated release preparation for Flutter apps',
     );
+    stdout.writeln('');
+    stdout.writeln('Usage: shipnotes [path/to/shipnotes.yaml] [options]');
     stdout.writeln('');
     stdout.writeln(parser.usage);
     exit(0);
@@ -108,8 +107,9 @@ Future<void> main(List<String> argv) async {
     exit(0);
   }
 
-  final configPath =
-      parsed.rest.isNotEmpty ? parsed.rest.first : 'shipnotes.yaml';
+  final configPath = parsed.rest.isNotEmpty
+      ? parsed.rest.first
+      : 'shipnotes.yaml';
   final verbose = parsed['verbose'] as bool;
   final logger = Logger(level: verbose ? LogLevel.debug : LogLevel.info);
 
@@ -160,12 +160,8 @@ Future<void> main(List<String> argv) async {
       'side effects.',
     );
     logger.info('  - pubspec.yaml will not be modified.');
-    logger.info(
-      '  - Anthropic API will be called (spends tokens).',
-    );
-    logger.info(
-      '  - Notes will be written to .shipnotes/dry-run/ for review.',
-    );
+    logger.info('  - Anthropic API will be called (spends tokens).');
+    logger.info('  - Notes will be written to .shipnotes/dry-run/ for review.');
     logger.info('  - No commit, tag, push, build, or upload.');
   }
 

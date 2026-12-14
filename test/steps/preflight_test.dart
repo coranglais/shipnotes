@@ -54,12 +54,12 @@ ProcessResult fail(int code, {String stdout = '', String stderr = ''}) =>
 /// A subprocess runner where every call the step might make succeeds
 /// cleanly (clean git tree, main branch, analyze/format/test pass).
 ProcessRunner allPassing() => cannedRunner({
-      'git status --porcelain': ok(''),
-      'git rev-parse --abbrev-ref HEAD': ok('main\n'),
-      'dart analyze': ok(''),
-      'dart format --set-exit-if-changed .': ok(''),
-      'dart test': ok(''),
-    });
+  'git status --porcelain': ok(''),
+  'git rev-parse --abbrev-ref HEAD': ok('main\n'),
+  'dart analyze': ok(''),
+  'dart format --set-exit-if-changed .': ok(''),
+  'dart test': ok(''),
+});
 
 ShipnotesConfig _config({
   bool requireCleanGit = true,
@@ -70,68 +70,64 @@ ShipnotesConfig _config({
   bool runArbConsistencyCheck = false,
   String? arbDirectory,
   String? arbTemplate,
-}) =>
-    ShipnotesConfig(
-      app: const AppConfig(name: 'T', description: 'T', audience: 'T'),
-      versionSource: const VersionSourceConfig(
-        type: 'pubspec',
-        path: 'pubspec.yaml',
-      ),
-      commitSource: const CommitSourceConfig(
-        type: 'git',
-        skipPrefixes: [],
-        includeBody: false,
-      ),
-      output: const OutputConfig(
-        formatter: 'play_store',
-        directory: 'release_notes/',
-        filenamePattern: '{locale}.txt',
-        locales: ['en'],
-      ),
-      llm: const LlmConfig(
-        provider: 'anthropic',
-        model: 'claude-opus-4-7',
-        maxTokens: 2000,
-      ),
-      pipeline: PipelineConfig(
-        requireCleanGit: requireCleanGit,
-        requireMainBranch: requireMainBranch,
-        runDartAnalyze: runDartAnalyze,
-        runDartFormatCheck: runDartFormatCheck,
-        runTests: runTests,
-        runArbConsistencyCheck: runArbConsistencyCheck,
-        arbDirectory: arbDirectory,
-        arbTemplate: arbTemplate,
-        buildCommand: 'echo',
-        buildOutput: 'out',
-        upload: const UploadConfig(enabled: false),
-      ),
-    );
+}) => ShipnotesConfig(
+  app: const AppConfig(name: 'T', description: 'T', audience: 'T'),
+  versionSource: const VersionSourceConfig(
+    type: 'pubspec',
+    path: 'pubspec.yaml',
+  ),
+  commitSource: const CommitSourceConfig(
+    type: 'git',
+    skipPrefixes: [],
+    includeBody: false,
+  ),
+  output: const OutputConfig(
+    formatter: 'play_store',
+    directory: 'release_notes/',
+    filenamePattern: '{locale}.txt',
+    locales: ['en'],
+  ),
+  llm: const LlmConfig(
+    provider: 'anthropic',
+    model: 'claude-opus-4-7',
+    maxTokens: 2000,
+  ),
+  pipeline: PipelineConfig(
+    requireCleanGit: requireCleanGit,
+    requireMainBranch: requireMainBranch,
+    runDartAnalyze: runDartAnalyze,
+    runDartFormatCheck: runDartFormatCheck,
+    runTests: runTests,
+    runArbConsistencyCheck: runArbConsistencyCheck,
+    arbDirectory: arbDirectory,
+    arbTemplate: arbTemplate,
+    buildCommand: 'echo',
+    buildOutput: 'out',
+    upload: const UploadConfig(enabled: false),
+  ),
+);
 
 StepContext _ctx({
   required ShipnotesConfig config,
   required String workingDirectory,
   bool skipConfirmation = true,
-}) =>
-    StepContext(
-      config: config,
-      logger: Logger(
-        level: LogLevel.error,
-        sink: _NullSink(),
-        errorSink: _NullSink(),
-      ),
-      previousOutputs: const {},
-      options: StepOptions(skipConfirmation: skipConfirmation),
-      workingDirectory: workingDirectory,
-    );
+}) => StepContext(
+  config: config,
+  logger: Logger(
+    level: LogLevel.error,
+    sink: _NullSink(),
+    errorSink: _NullSink(),
+  ),
+  previousOutputs: const {},
+  options: StepOptions(skipConfirmation: skipConfirmation),
+  workingDirectory: workingDirectory,
+);
 
 Future<Directory> _makeTempRepo() async {
   final dir = await Directory.systemTemp.createTemp('shipnotes_pre_');
   // Seed a .gitignore that already has .shipnotes/ so the soft check
   // is a no-op in most tests.
-  await File(
-    p.join(dir.path, '.gitignore'),
-  ).writeAsString('.shipnotes/\n');
+  await File(p.join(dir.path, '.gitignore')).writeAsString('.shipnotes/\n');
   return dir;
 }
 
@@ -263,9 +259,9 @@ void main() {
           },
         }),
       );
-      await File(p.join(arbDir.path, 'app_es.arb')).writeAsString(
-        jsonEncode({'hello': 'Hola {name}'}),
-      );
+      await File(
+        p.join(arbDir.path, 'app_es.arb'),
+      ).writeAsString(jsonEncode({'hello': 'Hola {name}'}));
 
       final step = PreflightStep(
         runProcess: allPassing(),
@@ -332,28 +328,30 @@ void main() {
       },
     );
 
-    test('--skip-confirmation bypasses the gitignore prompt entirely',
-        () async {
-      final gitignore = File(p.join(tempDir.path, '.gitignore'));
-      await gitignore.writeAsString('build/\n');
-      var promptCalled = false;
-      final step = PreflightStep(
-        runProcess: allPassing(),
-        environment: const {'SHIPNOTES_ANTHROPIC_KEY': 'x'},
-        gitignorePrompt: (_) async {
-          promptCalled = true;
-          return true;
-        },
-      );
-      final ctx = _ctx(
-        config: _config(),
-        workingDirectory: tempDir.path,
-        skipConfirmation: true,
-      );
-      await step.run(ctx);
-      expect(promptCalled, isFalse);
-      final content = await gitignore.readAsString();
-      expect(content, isNot(contains('.shipnotes/')));
-    });
+    test(
+      '--skip-confirmation bypasses the gitignore prompt entirely',
+      () async {
+        final gitignore = File(p.join(tempDir.path, '.gitignore'));
+        await gitignore.writeAsString('build/\n');
+        var promptCalled = false;
+        final step = PreflightStep(
+          runProcess: allPassing(),
+          environment: const {'SHIPNOTES_ANTHROPIC_KEY': 'x'},
+          gitignorePrompt: (_) async {
+            promptCalled = true;
+            return true;
+          },
+        );
+        final ctx = _ctx(
+          config: _config(),
+          workingDirectory: tempDir.path,
+          skipConfirmation: true,
+        );
+        await step.run(ctx);
+        expect(promptCalled, isFalse);
+        final content = await gitignore.readAsString();
+        expect(content, isNot(contains('.shipnotes/')));
+      },
+    );
   });
 }

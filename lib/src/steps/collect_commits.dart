@@ -9,7 +9,7 @@ class CollectCommitsStep extends Step {
   final CommitSource? _explicitSource;
 
   CollectCommitsStep({CommitSource? commitSource})
-      : _explicitSource = commitSource;
+    : _explicitSource = commitSource;
 
   @override
   String get name => 'collect_commits';
@@ -19,10 +19,10 @@ class CollectCommitsStep extends Step {
 
   @override
   Map<String, Object?> inputsFor(StepContext context) => {
-        'source_type': context.config.commitSource.type,
-        'skip_prefixes':
-            List<String>.from(context.config.commitSource.skipPrefixes)..sort(),
-      };
+    'source_type': context.config.commitSource.type,
+    'skip_prefixes': List<String>.from(context.config.commitSource.skipPrefixes)
+      ..sort(),
+  };
 
   @override
   Future<Map<String, dynamic>> run(StepContext context) async {
@@ -58,12 +58,12 @@ class CollectCommitsStep extends Step {
   }
 
   static Map<String, dynamic> _toJson(Commit c) => {
-        'sha': c.sha,
-        'subject': c.subject,
-        'body': c.body,
-        'date': c.date.toIso8601String(),
-        'type': c.type,
-      };
+    'sha': c.sha,
+    'subject': c.subject,
+    'body': c.body,
+    'date': c.date.toIso8601String(),
+    'type': c.type,
+  };
 
   CommitSource _sourceFor(StepContext context) {
     if (_explicitSource != null) return _explicitSource;

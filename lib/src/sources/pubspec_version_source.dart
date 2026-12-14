@@ -21,9 +21,7 @@ class PubspecVersionSource implements VersionSource {
 
   /// Matches a standalone semver string (for parsing arbitrary version
   /// values outside the pubspec context).
-  static final _semverPattern = RegExp(
-    r'^(\d+)\.(\d+)\.(\d+)(?:\+(\d+))?$',
-  );
+  static final _semverPattern = RegExp(r'^(\d+)\.(\d+)\.(\d+)(?:\+(\d+))?$');
 
   @override
   Future<String> currentVersion() async {
@@ -95,8 +93,9 @@ class PubspecVersionSource implements VersionSource {
         patch += 1;
     }
 
-    final newBuild =
-        buildStr == null ? null : (int.parse(buildStr) + 1).toString();
+    final newBuild = buildStr == null
+        ? null
+        : (int.parse(buildStr) + 1).toString();
     return _formatVersion('$major', '$minor', '$patch', newBuild);
   }
 

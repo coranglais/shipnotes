@@ -55,50 +55,49 @@ class _FakeVersionSource implements VersionSource {
 }
 
 ShipnotesConfig _config() => const ShipnotesConfig(
-      app: AppConfig(name: 'T', description: 'T', audience: 'T'),
-      versionSource: VersionSourceConfig(type: 'pubspec', path: 'pubspec.yaml'),
-      commitSource: CommitSourceConfig(
-        type: 'git',
-        skipPrefixes: [],
-        includeBody: false,
-      ),
-      output: OutputConfig(
-        formatter: 'play_store',
-        directory: 'release_notes/',
-        filenamePattern: '{locale}.txt',
-        locales: ['en'],
-      ),
-      llm: LlmConfig(
-        provider: 'anthropic',
-        model: 'claude-opus-4-7',
-        maxTokens: 2000,
-      ),
-      pipeline: PipelineConfig(
-        requireCleanGit: true,
-        requireMainBranch: true,
-        runDartAnalyze: true,
-        runDartFormatCheck: true,
-        runTests: true,
-        runArbConsistencyCheck: true,
-        arbDirectory: null,
-        arbTemplate: null,
-        buildCommand: 'echo',
-        buildOutput: 'out',
-        upload: UploadConfig(enabled: false),
-      ),
-    );
+  app: AppConfig(name: 'T', description: 'T', audience: 'T'),
+  versionSource: VersionSourceConfig(type: 'pubspec', path: 'pubspec.yaml'),
+  commitSource: CommitSourceConfig(
+    type: 'git',
+    skipPrefixes: [],
+    includeBody: false,
+  ),
+  output: OutputConfig(
+    formatter: 'play_store',
+    directory: 'release_notes/',
+    filenamePattern: '{locale}.txt',
+    locales: ['en'],
+  ),
+  llm: LlmConfig(
+    provider: 'anthropic',
+    model: 'claude-opus-4-7',
+    maxTokens: 2000,
+  ),
+  pipeline: PipelineConfig(
+    requireCleanGit: true,
+    requireMainBranch: true,
+    runDartAnalyze: true,
+    runDartFormatCheck: true,
+    runTests: true,
+    runArbConsistencyCheck: true,
+    arbDirectory: null,
+    arbTemplate: null,
+    buildCommand: 'echo',
+    buildOutput: 'out',
+    upload: UploadConfig(enabled: false),
+  ),
+);
 
 StepContext _ctx({
   required VersionBump bump,
   required String workingDirectory,
-}) =>
-    StepContext(
-      config: _config(),
-      logger: Logger(level: LogLevel.error),
-      previousOutputs: const {},
-      options: StepOptions(versionBump: bump),
-      workingDirectory: workingDirectory,
-    );
+}) => StepContext(
+  config: _config(),
+  logger: Logger(level: LogLevel.error),
+  previousOutputs: const {},
+  options: StepOptions(versionBump: bump),
+  workingDirectory: workingDirectory,
+);
 
 void main() {
   group('VersionBumpStep', () {
@@ -131,17 +130,20 @@ void main() {
       expect(out['new_version'], '2.0.0+46');
     });
 
-    test('step never calls writeVersion — write is deferred to step 6',
-        () async {
-      final source = _FakeVersionSource('1.2.3+45');
-      final step = VersionBumpStep(versionSource: source);
-      await step.run(_ctx(bump: VersionBump.patch, workingDirectory: '/tmp'));
-      expect(
-        source.writeCount,
-        0,
-        reason: 'VersionBumpStep computes only — writing pubspec at step 2 '
-            'was the root of the dry-run double-bump/mismatch bugs',
-      );
-    });
+    test(
+      'step never calls writeVersion — write is deferred to step 6',
+      () async {
+        final source = _FakeVersionSource('1.2.3+45');
+        final step = VersionBumpStep(versionSource: source);
+        await step.run(_ctx(bump: VersionBump.patch, workingDirectory: '/tmp'));
+        expect(
+          source.writeCount,
+          0,
+          reason:
+              'VersionBumpStep computes only — writing pubspec at step 2 '
+              'was the root of the dry-run double-bump/mismatch bugs',
+        );
+      },
+    );
   });
 }

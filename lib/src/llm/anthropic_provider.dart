@@ -27,8 +27,8 @@ class AnthropicProvider implements LLMProvider {
     required http.Client client,
     String? apiKey,
     Map<String, String>? environment,
-  })  : _client = client,
-        _apiKey = _resolveApiKey(apiKey, environment ?? Platform.environment);
+  }) : _client = client,
+       _apiKey = _resolveApiKey(apiKey, environment ?? Platform.environment);
 
   static String _resolveApiKey(String? explicit, Map<String, String> env) {
     // Future: support reading from OS credential store (keyring_desktop)

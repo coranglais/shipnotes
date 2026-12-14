@@ -104,38 +104,38 @@ class _FakeStep extends Step {
 }
 
 ShipnotesConfig _makeConfig() => const ShipnotesConfig(
-      app: AppConfig(name: 'Test', description: 'Test', audience: 'Test'),
-      versionSource: VersionSourceConfig(type: 'pubspec', path: 'pubspec.yaml'),
-      commitSource: CommitSourceConfig(
-        type: 'git',
-        skipPrefixes: [],
-        includeBody: false,
-      ),
-      output: OutputConfig(
-        formatter: 'play_store',
-        directory: 'release_notes/',
-        filenamePattern: '{locale}.txt',
-        locales: ['en'],
-      ),
-      llm: LlmConfig(
-        provider: 'anthropic',
-        model: 'claude-opus-4-7',
-        maxTokens: 2000,
-      ),
-      pipeline: PipelineConfig(
-        requireCleanGit: true,
-        requireMainBranch: true,
-        runDartAnalyze: true,
-        runDartFormatCheck: true,
-        runTests: true,
-        runArbConsistencyCheck: true,
-        arbDirectory: null,
-        arbTemplate: null,
-        buildCommand: 'echo build',
-        buildOutput: 'out.aab',
-        upload: UploadConfig(enabled: false),
-      ),
-    );
+  app: AppConfig(name: 'Test', description: 'Test', audience: 'Test'),
+  versionSource: VersionSourceConfig(type: 'pubspec', path: 'pubspec.yaml'),
+  commitSource: CommitSourceConfig(
+    type: 'git',
+    skipPrefixes: [],
+    includeBody: false,
+  ),
+  output: OutputConfig(
+    formatter: 'play_store',
+    directory: 'release_notes/',
+    filenamePattern: '{locale}.txt',
+    locales: ['en'],
+  ),
+  llm: LlmConfig(
+    provider: 'anthropic',
+    model: 'claude-opus-4-7',
+    maxTokens: 2000,
+  ),
+  pipeline: PipelineConfig(
+    requireCleanGit: true,
+    requireMainBranch: true,
+    runDartAnalyze: true,
+    runDartFormatCheck: true,
+    runTests: true,
+    runArbConsistencyCheck: true,
+    arbDirectory: null,
+    arbTemplate: null,
+    buildCommand: 'echo build',
+    buildOutput: 'out.aab',
+    upload: UploadConfig(enabled: false),
+  ),
+);
 
 void main() {
   group('Pipeline', () {
@@ -207,9 +207,7 @@ void main() {
           name: 'consumer',
           number: 2,
           runFn: (ctx) async {
-            return {
-              'received': ctx.previousOutputs['producer']?['payload'],
-            };
+            return {'received': ctx.previousOutputs['producer']?['payload']};
           },
         ),
       ];
@@ -359,38 +357,34 @@ void main() {
       );
     });
 
-    test(
-      'interactive step end marker has no duration suffix',
-      () async {
-        final sink = _BufferSink();
-        final inspectableLogger = Logger(
-          level: LogLevel.info,
-          sink: sink,
-          errorSink: _NullSink(),
-        );
-        final step = _FakeStep(
-          name: 'human_pause',
-          number: 1,
-          isInteractive: true,
-          runFn: (_) async => const {},
-        );
-        final pipeline = Pipeline(
-          [step],
-          config,
-          inspectableLogger,
-          workingDirectory: tempDir.path,
-        );
-        await pipeline.run(options: const StepOptions());
-        expect(sink.output, contains('==> human_pause'));
-        expect(sink.output, contains('<== human_pause'));
-        expect(
-          sink.output,
-          isNot(matches(RegExp(r'<== human_pause \(\d'))),
-          reason:
-              'interactive steps should not include (Xs) wall-clock duration',
-        );
-      },
-    );
+    test('interactive step end marker has no duration suffix', () async {
+      final sink = _BufferSink();
+      final inspectableLogger = Logger(
+        level: LogLevel.info,
+        sink: sink,
+        errorSink: _NullSink(),
+      );
+      final step = _FakeStep(
+        name: 'human_pause',
+        number: 1,
+        isInteractive: true,
+        runFn: (_) async => const {},
+      );
+      final pipeline = Pipeline(
+        [step],
+        config,
+        inspectableLogger,
+        workingDirectory: tempDir.path,
+      );
+      await pipeline.run(options: const StepOptions());
+      expect(sink.output, contains('==> human_pause'));
+      expect(sink.output, contains('<== human_pause'));
+      expect(
+        sink.output,
+        isNot(matches(RegExp(r'<== human_pause \(\d'))),
+        reason: 'interactive steps should not include (Xs) wall-clock duration',
+      );
+    });
 
     test('dry-run skips state writes (no .shipnotes/state/ created)', () async {
       final step = _FakeStep(

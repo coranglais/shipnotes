@@ -33,7 +33,7 @@ class _MockLLMProvider implements LLMProvider {
   /// Falls back to the last response if the list runs out — useful
   /// for defensive testing of "retried more times than I told it to."
   _MockLLMProvider.sequenced(List<String> responses)
-      : _responses = List.from(responses);
+    : _responses = List.from(responses);
 
   String? get capturedPrompt =>
       capturedPrompts.isEmpty ? null : capturedPrompts.last;
@@ -127,24 +127,23 @@ StepContext _ctx({
   required List<Map<String, dynamic>> commits,
   String previousVersion = '1.0.0+1',
   String newVersion = '1.0.1+2',
-}) =>
-    StepContext(
-      config: config,
-      logger: Logger(
-        level: LogLevel.error,
-        sink: _NullSink(),
-        errorSink: _NullSink(),
-      ),
-      previousOutputs: {
-        'version_bump': {
-          'previous_version': previousVersion,
-          'new_version': newVersion,
-        },
-        'collect_commits': {'commits': commits, 'count': commits.length},
-      },
-      options: const StepOptions(),
-      workingDirectory: workingDirectory,
-    );
+}) => StepContext(
+  config: config,
+  logger: Logger(
+    level: LogLevel.error,
+    sink: _NullSink(),
+    errorSink: _NullSink(),
+  ),
+  previousOutputs: {
+    'version_bump': {
+      'previous_version': previousVersion,
+      'new_version': newVersion,
+    },
+    'collect_commits': {'commits': commits, 'count': commits.length},
+  },
+  options: const StepOptions(),
+  workingDirectory: workingDirectory,
+);
 
 void main() {
   group('GenerateNotesStep', () {
@@ -203,9 +202,7 @@ void main() {
       // GenerateNotesStep sources the limit correctly from the
       // formatter, the rendered prompt should contain "Max=750"
       // regardless of any global config value.
-      final mock = _MockLLMProvider(
-        jsonEncode({'en': 'short', 'fr': 'court'}),
-      );
+      final mock = _MockLLMProvider(jsonEncode({'en': 'short', 'fr': 'court'}));
       final step = GenerateNotesStep(
         llmProvider: mock,
         outputFormatter: _BiggerLimitFormatter(baseDirectory: tempDir.path),
@@ -442,53 +439,50 @@ void main() {
       },
     );
 
-    test(
-      'all 3 attempts fail: soft fall-through writes files and reports '
-      'over_limit_locales',
-      () async {
-        // Every attempt stays over-limit for fr. Three attempts total
-        // (1 initial + 2 retries). Step should not throw; files
-        // should be written; over_limit_locales should be populated.
-        final stillTooLong = jsonEncode({'fr': 'x' * 600});
-        final mock = _MockLLMProvider.sequenced([
-          jsonEncode({'en': 'OK', 'fr': 'y' * 700}),
-          stillTooLong,
-          stillTooLong,
-        ]);
-        final step = GenerateNotesStep(
-          llmProvider: mock,
-          outputFormatter: PlayStoreFormatter(baseDirectory: tempDir.path),
-          promptTemplate: PromptTemplate(
-            '{{app_name}} {{new_version}} {{previous_version}} '
-            '{{max_chars}} {{target_chars}} {{app_description}} '
-            '{{app_audience}} {{locales_human}} {{locales_json}} '
-            '{{commit_list}}',
-          ),
-        );
-        final out = await step.run(
-          _ctx(
-            config: _config(locales: const ['en', 'fr']),
-            workingDirectory: tempDir.path,
-            commits: const [
-              {'sha': 'a', 'subject': 's', 'type': 'feat'},
-            ],
-          ),
-        );
-        // 1 initial + 2 retries = 3 total.
-        expect(mock.callCount, 3);
-        final overLimit = (out['over_limit_locales'] as List).cast<Map>();
-        expect(overLimit.length, 1);
-        expect(overLimit.single['locale'], 'fr');
-        expect(overLimit.single['actual'], 600);
-        expect(overLimit.single['max'], 500);
-        // Files were written despite the over-limit content (soft mode).
-        final frFile = File(
-          p.join(tempDir.path, 'release_notes', 'v1.0.1+2', 'fr.txt'),
-        );
-        expect(frFile.existsSync(), isTrue);
-        expect((await frFile.readAsString()).length, 600);
-      },
-    );
+    test('all 3 attempts fail: soft fall-through writes files and reports '
+        'over_limit_locales', () async {
+      // Every attempt stays over-limit for fr. Three attempts total
+      // (1 initial + 2 retries). Step should not throw; files
+      // should be written; over_limit_locales should be populated.
+      final stillTooLong = jsonEncode({'fr': 'x' * 600});
+      final mock = _MockLLMProvider.sequenced([
+        jsonEncode({'en': 'OK', 'fr': 'y' * 700}),
+        stillTooLong,
+        stillTooLong,
+      ]);
+      final step = GenerateNotesStep(
+        llmProvider: mock,
+        outputFormatter: PlayStoreFormatter(baseDirectory: tempDir.path),
+        promptTemplate: PromptTemplate(
+          '{{app_name}} {{new_version}} {{previous_version}} '
+          '{{max_chars}} {{target_chars}} {{app_description}} '
+          '{{app_audience}} {{locales_human}} {{locales_json}} '
+          '{{commit_list}}',
+        ),
+      );
+      final out = await step.run(
+        _ctx(
+          config: _config(locales: const ['en', 'fr']),
+          workingDirectory: tempDir.path,
+          commits: const [
+            {'sha': 'a', 'subject': 's', 'type': 'feat'},
+          ],
+        ),
+      );
+      // 1 initial + 2 retries = 3 total.
+      expect(mock.callCount, 3);
+      final overLimit = (out['over_limit_locales'] as List).cast<Map>();
+      expect(overLimit.length, 1);
+      expect(overLimit.single['locale'], 'fr');
+      expect(overLimit.single['actual'], 600);
+      expect(overLimit.single['max'], 500);
+      // Files were written despite the over-limit content (soft mode).
+      final frFile = File(
+        p.join(tempDir.path, 'release_notes', 'v1.0.1+2', 'fr.txt'),
+      );
+      expect(frFile.existsSync(), isTrue);
+      expect((await frFile.readAsString()).length, 600);
+    });
 
     test('target_chars placeholder is rendered alongside max_chars', () async {
       final mock = _MockLLMProvider(jsonEncode({'en': 'short'}));

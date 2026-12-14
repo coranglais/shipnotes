@@ -14,8 +14,8 @@ class UploadStep extends Step {
 
   @override
   Map<String, Object?> inputsFor(StepContext context) => {
-        'upload_enabled': context.config.pipeline.upload.enabled,
-      };
+    'upload_enabled': context.config.pipeline.upload.enabled,
+  };
 
   @override
   Future<Map<String, dynamic>> run(StepContext context) async {
@@ -23,8 +23,9 @@ class UploadStep extends Step {
         context.previousOutputs['build']?['artifact_path'] as String?;
 
     if (!context.config.pipeline.upload.enabled) {
-      context.logger
-          .info('  Upload disabled in config. Manual upload required.');
+      context.logger.info(
+        '  Upload disabled in config. Manual upload required.',
+      );
       if (artifactPath != null) {
         context.logger.info('  Artifact: $artifactPath');
       }

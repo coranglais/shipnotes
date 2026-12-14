@@ -41,9 +41,9 @@ class _FakeProcess implements Process {
     Stream<List<int>>? stdoutStream,
     Stream<List<int>>? stderrStream,
     Future<int>? exitCodeFuture,
-  })  : stdout = stdoutStream ?? const Stream<List<int>>.empty(),
-        stderr = stderrStream ?? const Stream<List<int>>.empty(),
-        _exitCode = exitCodeFuture ?? Future<int>.value(0);
+  }) : stdout = stdoutStream ?? const Stream<List<int>>.empty(),
+       stderr = stderrStream ?? const Stream<List<int>>.empty(),
+       _exitCode = exitCodeFuture ?? Future<int>.value(0);
 
   @override
   final int pid = 4242;
@@ -100,13 +100,14 @@ void main() {
     });
 
     test('propagates exit code from the underlying process', () async {
-      debugSetProcessStartImpl((
-        executable,
-        arguments, {
-        workingDirectory,
-        required runInShell,
-      }) async =>
-          _FakeProcess(exitCodeFuture: Future<int>.value(17)));
+      debugSetProcessStartImpl(
+        (
+          executable,
+          arguments, {
+          workingDirectory,
+          required runInShell,
+        }) async => _FakeProcess(exitCodeFuture: Future<int>.value(17)),
+      );
 
       final r = await runProcessStreaming(
         'whatever',
@@ -117,15 +118,16 @@ void main() {
       expect(r.exitCode, 17);
     });
 
-    test('captures stdout and stderr from the streams into the result',
-        () async {
-      debugSetProcessStartImpl((
-        executable,
-        arguments, {
-        workingDirectory,
-        required runInShell,
-      }) async =>
-          _FakeProcess(
+    test(
+      'captures stdout and stderr from the streams into the result',
+      () async {
+        debugSetProcessStartImpl(
+          (
+            executable,
+            arguments, {
+            workingDirectory,
+            required runInShell,
+          }) async => _FakeProcess(
             stdoutStream: Stream<List<int>>.fromIterable([
               utf8.encode('hello '),
               utf8.encode('world'),
@@ -134,37 +136,40 @@ void main() {
               utf8.encode('warning text'),
             ]),
             exitCodeFuture: Future<int>.value(0),
-          ));
+          ),
+        );
 
-      final r = await runProcessStreaming(
-        'whatever',
-        const [],
-        stdoutEncoding: utf8,
-        stderrEncoding: utf8,
-        liveStdout: nullOut,
-        liveStderr: nullErr,
-      );
-      expect(r.stdout, equals('hello world'));
-      expect(r.stderr, equals('warning text'));
-      expect(r.exitCode, 0);
-    });
+        final r = await runProcessStreaming(
+          'whatever',
+          const [],
+          stdoutEncoding: utf8,
+          stderrEncoding: utf8,
+          liveStdout: nullOut,
+          liveStderr: nullErr,
+        );
+        expect(r.stdout, equals('hello world'));
+        expect(r.stderr, equals('warning text'));
+        expect(r.exitCode, 0);
+      },
+    );
 
-    test('large output does not deadlock (writes past pipe-buffer size)',
-        () async {
-      // Linux pipe buffer ~64 KiB; Windows ~4–8 KiB. Write 256 KiB to
-      // a real subprocess so we exercise actual OS pipe buffering. A
-      // naive implementation that awaits process.exitCode before
-      // draining stdout would block here forever once the buffer
-      // filled.
-      final tempDir = await Directory.systemTemp.createTemp(
-        'shipnotes_streaming_',
-      );
-      addTearDown(() async {
-        if (tempDir.existsSync()) await tempDir.delete(recursive: true);
-      });
-      final script = File(p.join(tempDir.path, 'emit.dart'));
-      // Emit 256 chunks of 1 KiB each.
-      await script.writeAsString('''
+    test(
+      'large output does not deadlock (writes past pipe-buffer size)',
+      () async {
+        // Linux pipe buffer ~64 KiB; Windows ~4–8 KiB. Write 256 KiB to
+        // a real subprocess so we exercise actual OS pipe buffering. A
+        // naive implementation that awaits process.exitCode before
+        // draining stdout would block here forever once the buffer
+        // filled.
+        final tempDir = await Directory.systemTemp.createTemp(
+          'shipnotes_streaming_',
+        );
+        addTearDown(() async {
+          if (tempDir.existsSync()) await tempDir.delete(recursive: true);
+        });
+        final script = File(p.join(tempDir.path, 'emit.dart'));
+        // Emit 256 chunks of 1 KiB each.
+        await script.writeAsString('''
 import 'dart:io';
 void main() {
   final chunk = 'x' * 1024;
@@ -174,20 +179,21 @@ void main() {
 }
 ''');
 
-      final r = await runProcessStreaming(
-        'dart',
-        ['run', script.path],
-        liveStdout: nullOut,
-        liveStderr: nullErr,
-      ).timeout(const Duration(seconds: 60));
+        final r = await runProcessStreaming(
+          'dart',
+          ['run', script.path],
+          liveStdout: nullOut,
+          liveStderr: nullErr,
+        ).timeout(const Duration(seconds: 60));
 
-      expect(r.exitCode, 0);
-      expect(
-        (r.stdout as String).length,
-        greaterThanOrEqualTo(256 * 1024),
-        reason: 'captured stdout should match what the subprocess wrote',
-      );
-    });
+        expect(r.exitCode, 0);
+        expect(
+          (r.stdout as String).length,
+          greaterThanOrEqualTo(256 * 1024),
+          reason: 'captured stdout should match what the subprocess wrote',
+        );
+      },
+    );
 
     test('forwards executable, args, and working directory', () async {
       String? observedExe;

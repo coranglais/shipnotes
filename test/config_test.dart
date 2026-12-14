@@ -394,10 +394,8 @@ pipeline:
       },
     );
 
-    test(
-      'arb_directory without arb_template throws at load time',
-      () async {
-        final configPath = await writeConfig('''
+    test('arb_directory without arb_template throws at load time', () async {
+      final configPath = await writeConfig('''
 app:
   name: A
   description: B
@@ -424,25 +422,16 @@ pipeline:
   arb_directory: lib/l10n/
 ''');
 
-        await expectLater(
-          ShipnotesConfig.load(configPath),
-          throwsA(
-            isA<ConfigException>()
-                .having(
-                  (e) => e.message,
-                  'message',
-                  contains('arb_template'),
-                )
-                .having(
-                  (e) => e.message,
-                  'message',
-                  contains('arb_directory'),
-                )
-                .having((e) => e.path, 'path', 'pipeline'),
-          ),
-        );
-      },
-    );
+      await expectLater(
+        ShipnotesConfig.load(configPath),
+        throwsA(
+          isA<ConfigException>()
+              .having((e) => e.message, 'message', contains('arb_template'))
+              .having((e) => e.message, 'message', contains('arb_directory'))
+              .having((e) => e.path, 'path', 'pipeline'),
+        ),
+      );
+    });
 
     test('example/shipnotes.yaml loads successfully (smoke test)', () async {
       final examplePath = p.join(

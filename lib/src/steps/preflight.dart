@@ -41,10 +41,10 @@ class PreflightStep extends Step {
     proc.ProcessRunner? runProcessStreaming,
     Map<String, String>? environment,
     GitignorePrompt? gitignorePrompt,
-  })  : _runProcessOverride = runProcess,
-        _runProcessStreamingOverride = runProcessStreaming ?? runProcess,
-        _environment = environment ?? Platform.environment,
-        _gitignorePrompt = gitignorePrompt;
+  }) : _runProcessOverride = runProcess,
+       _runProcessStreamingOverride = runProcessStreaming ?? runProcess,
+       _environment = environment ?? Platform.environment,
+       _gitignorePrompt = gitignorePrompt;
 
   Future<ProcessResult> _run(
     StepContext context,
@@ -131,11 +131,7 @@ class PreflightStep extends Step {
       }
     }
 
-    await gated(
-      c.requireCleanGit,
-      'git clean',
-      () => _checkGitClean(context),
-    );
+    await gated(c.requireCleanGit, 'git clean', () => _checkGitClean(context));
     await gated(
       c.requireMainBranch,
       'branch is main/master',
@@ -164,9 +160,7 @@ class PreflightStep extends Step {
     }
 
     if (failures.isNotEmpty) {
-      throw PreflightException(
-        'Preflight failed: ${failures.join(", ")}',
-      );
+      throw PreflightException('Preflight failed: ${failures.join(", ")}');
     }
     return const {};
   }
@@ -183,11 +177,11 @@ class PreflightStep extends Step {
   }
 
   Future<void> _checkMainBranch(StepContext context) async {
-    final r = await _run(
-      context,
-      'git',
-      const ['rev-parse', '--abbrev-ref', 'HEAD'],
-    );
+    final r = await _run(context, 'git', const [
+      'rev-parse',
+      '--abbrev-ref',
+      'HEAD',
+    ]);
     if (r.exitCode != 0) {
       throw _CheckFailed('git rev-parse failed: ${r.stderr}');
     }
@@ -207,11 +201,11 @@ class PreflightStep extends Step {
   }
 
   Future<void> _checkDartFormat(StepContext context) async {
-    final r = await _run(
-      context,
-      'dart',
-      const ['format', '--set-exit-if-changed', '.'],
-    );
+    final r = await _run(context, 'dart', const [
+      'format',
+      '--set-exit-if-changed',
+      '.',
+    ]);
     if (r.exitCode != 0) {
       throw _CheckFailed(
         'dart format reported changes (exit ${r.exitCode})\n${r.stdout}',
@@ -220,9 +214,7 @@ class PreflightStep extends Step {
   }
 
   Future<void> _checkTests(StepContext context) async {
-    final pubspecFile = File(
-      p.join(context.workingDirectory, 'pubspec.yaml'),
-    );
+    final pubspecFile = File(p.join(context.workingDirectory, 'pubspec.yaml'));
     var useFlutter = false;
     if (pubspecFile.existsSync()) {
       final content = await pubspecFile.readAsString();
@@ -235,16 +227,12 @@ class PreflightStep extends Step {
     }
   }
 
-  static final _placeholderPattern = RegExp(
-    r'\{([a-zA-Z_][a-zA-Z0-9_]*)\}',
-  );
+  static final _placeholderPattern = RegExp(r'\{([a-zA-Z_][a-zA-Z0-9_]*)\}');
 
   Future<void> _checkArbConsistency(StepContext context) async {
     final cfg = context.config.pipeline;
     if (cfg.arbTemplate == null) {
-      throw _CheckFailed(
-        'arb_template is required when arb_directory is set',
-      );
+      throw _CheckFailed('arb_template is required when arb_directory is set');
     }
     final arbDir = Directory(
       p.join(context.workingDirectory, cfg.arbDirectory!),
@@ -258,8 +246,9 @@ class PreflightStep extends Step {
     }
     final templateJson =
         jsonDecode(await templateFile.readAsString()) as Map<String, dynamic>;
-    final templateKeys =
-        templateJson.keys.where((k) => !k.startsWith('@')).toSet();
+    final templateKeys = templateJson.keys
+        .where((k) => !k.startsWith('@'))
+        .toSet();
 
     final mismatches = <String>[];
     for (final entity in arbDir.listSync()) {
@@ -280,10 +269,14 @@ class PreflightStep extends Step {
         final tv = templateJson[key];
         final kv = json[key];
         if (tv is! String || kv is! String) continue;
-        final tp =
-            _placeholderPattern.allMatches(tv).map((m) => m.group(1)).toSet();
-        final kp =
-            _placeholderPattern.allMatches(kv).map((m) => m.group(1)).toSet();
+        final tp = _placeholderPattern
+            .allMatches(tv)
+            .map((m) => m.group(1))
+            .toSet();
+        final kp = _placeholderPattern
+            .allMatches(kv)
+            .map((m) => m.group(1))
+            .toSet();
         if (tp.length != kp.length || !tp.every(kp.contains)) {
           mismatches.add(
             '${p.basename(entity.path)}: key "$key" placeholders differ '

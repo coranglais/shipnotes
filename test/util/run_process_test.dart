@@ -46,11 +46,11 @@ void main() {
         return ProcessResult(0, 0, '', '');
       });
 
-      await runProcess(
-        'flutter',
-        const ['build', 'appbundle', '--release'],
-        workingDirectory: '/tmp/proj',
-      );
+      await runProcess('flutter', const [
+        'build',
+        'appbundle',
+        '--release',
+      ], workingDirectory: '/tmp/proj');
 
       expect(observedExe, equals('flutter'));
       expect(observedArgs, equals(['build', 'appbundle', '--release']));
@@ -85,15 +85,16 @@ void main() {
     });
 
     test('returns the ProcessResult from the underlying impl', () async {
-      debugSetProcessRunImpl((
-        executable,
-        arguments, {
-        workingDirectory,
-        stdoutEncoding,
-        stderrEncoding,
-        required runInShell,
-      }) async =>
-          ProcessResult(42, 7, 'out', 'err'));
+      debugSetProcessRunImpl(
+        (
+          executable,
+          arguments, {
+          workingDirectory,
+          stdoutEncoding,
+          stderrEncoding,
+          required runInShell,
+        }) async => ProcessResult(42, 7, 'out', 'err'),
+      );
 
       final r = await runProcess('whatever', const []);
 
@@ -103,30 +104,32 @@ void main() {
       expect(r.stderr, 'err');
     });
 
-    test('debugSetProcessRunImpl(null) restores the real Process.run',
-        () async {
-      // Arrange: install a fake.
-      var fakeCalled = false;
-      debugSetProcessRunImpl((
-        executable,
-        arguments, {
-        workingDirectory,
-        stdoutEncoding,
-        stderrEncoding,
-        required runInShell,
-      }) async {
-        fakeCalled = true;
-        return ProcessResult(0, 0, '', '');
-      });
-      await runProcess('echo', const ['hi']);
-      expect(fakeCalled, isTrue);
+    test(
+      'debugSetProcessRunImpl(null) restores the real Process.run',
+      () async {
+        // Arrange: install a fake.
+        var fakeCalled = false;
+        debugSetProcessRunImpl((
+          executable,
+          arguments, {
+          workingDirectory,
+          stdoutEncoding,
+          stderrEncoding,
+          required runInShell,
+        }) async {
+          fakeCalled = true;
+          return ProcessResult(0, 0, '', '');
+        });
+        await runProcess('echo', const ['hi']);
+        expect(fakeCalled, isTrue);
 
-      // Reset, then run a real subprocess we know exists on every
-      // supported platform: `git --version`.
-      debugSetProcessRunImpl(null);
-      final r = await runProcess('git', const ['--version']);
-      expect(r.exitCode, 0);
-      expect(r.stdout.toString(), contains('git'));
-    });
+        // Reset, then run a real subprocess we know exists on every
+        // supported platform: `git --version`.
+        debugSetProcessRunImpl(null);
+        final r = await runProcess('git', const ['--version']);
+        expect(r.exitCode, 0);
+        expect(r.stdout.toString(), contains('git'));
+      },
+    );
   });
 }

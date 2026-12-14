@@ -16,7 +16,7 @@ class VersionBumpStep extends Step {
   final VersionSource? _explicitSource;
 
   VersionBumpStep({VersionSource? versionSource})
-      : _explicitSource = versionSource;
+    : _explicitSource = versionSource;
 
   @override
   String get name => 'version_bump';
@@ -26,10 +26,10 @@ class VersionBumpStep extends Step {
 
   @override
   Map<String, Object?> inputsFor(StepContext context) => {
-        'bump': context.options.versionBump.name,
-        'source_type': context.config.versionSource.type,
-        'source_path': context.config.versionSource.path,
-      };
+    'bump': context.options.versionBump.name,
+    'source_type': context.config.versionSource.type,
+    'source_path': context.config.versionSource.path,
+  };
 
   @override
   Future<Map<String, dynamic>> run(StepContext context) async {

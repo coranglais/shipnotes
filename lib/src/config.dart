@@ -175,8 +175,9 @@ class OutputConfig {
     // preflight — otherwise the user pays the preflight cost (which can
     // include a slow `flutter test`) before hitting the runtime check
     // in step 4.
-    final unknownLocales =
-        locales.where((l) => !localeNames.containsKey(l)).toList();
+    final unknownLocales = locales
+        .where((l) => !localeNames.containsKey(l))
+        .toList();
     if (unknownLocales.isNotEmpty) {
       final supported = (localeNames.keys.toList()..sort()).join(', ');
       throw ConfigException(
@@ -550,11 +551,12 @@ class _Section {
   }
 
   void ensureNoExtras() {
-    final unknown = source.keys
-        .where((k) => !_consumed.contains(k.toString()))
-        .map((k) => k.toString())
-        .toList()
-      ..sort();
+    final unknown =
+        source.keys
+            .where((k) => !_consumed.contains(k.toString()))
+            .map((k) => k.toString())
+            .toList()
+          ..sort();
     if (unknown.isNotEmpty) {
       throw ConfigException(
         'Unknown key(s): ${unknown.join(", ")}',

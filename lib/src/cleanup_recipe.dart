@@ -103,8 +103,8 @@ PartingMessage buildPartingMessage({
 
     final generateNotesOutputs = outputsFor('04_generate_notes.json');
     if (generateNotesOutputs != null) {
-      final files =
-          (generateNotesOutputs['files_written'] as List?)?.cast<String>();
+      final files = (generateNotesOutputs['files_written'] as List?)
+          ?.cast<String>();
       if (files != null && files.isNotEmpty) {
         for (final path in files) {
           artifacts.add(p.relative(path, from: workingDirectory));

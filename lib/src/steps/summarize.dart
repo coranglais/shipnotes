@@ -22,8 +22,8 @@ class SummarizeStep extends Step {
 
   @override
   Map<String, Object?> inputsFor(StepContext context) => {
-        'nonce': DateTime.now().microsecondsSinceEpoch,
-      };
+    'nonce': DateTime.now().microsecondsSinceEpoch,
+  };
 
   @override
   Future<Map<String, dynamic>> run(StepContext context) async {
@@ -77,8 +77,9 @@ class SummarizeStep extends Step {
     }
     if (manualAction) {
       context.logger.info('');
-      context.logger
-          .info('  !! Manual action required — see upload step above.');
+      context.logger.info(
+        '  !! Manual action required — see upload step above.',
+      );
     }
     context.logger.info('========================================');
     return const {};

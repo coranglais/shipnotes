@@ -28,9 +28,9 @@ class HumanReviewStep extends Step {
     ReviewPrompt? prompt,
     EditorRunner? editorRunner,
     Map<String, String>? environment,
-  })  : _explicitPrompt = prompt,
-        _explicitEditor = editorRunner,
-        _environment = environment ?? Platform.environment;
+  }) : _explicitPrompt = prompt,
+       _explicitEditor = editorRunner,
+       _environment = environment ?? Platform.environment;
 
   @override
   String get name => 'human_review';
@@ -43,22 +43,27 @@ class HumanReviewStep extends Step {
 
   @override
   Map<String, Object?> inputsFor(StepContext context) => {
-        // Force re-run every time by including a changing nonce. The
-        // pipeline's skip-on-matching-hash mechanism must never skip
-        // this step.
-        'nonce': DateTime.now().microsecondsSinceEpoch,
-      };
+    // Force re-run every time by including a changing nonce. The
+    // pipeline's skip-on-matching-hash mechanism must never skip
+    // this step.
+    'nonce': DateTime.now().microsecondsSinceEpoch,
+  };
 
   @override
   Future<Map<String, dynamic>> run(StepContext context) async {
     final generated = context.previousOutputs['generate_notes'];
-    final files =
-        ((generated?['files_written'] as List?) ?? const []).cast<String>();
+    final files = ((generated?['files_written'] as List?) ?? const [])
+        .cast<String>();
     final overLimitFromGenerate =
         ((generated?['over_limit_locales'] as List?) ?? const [])
             .cast<Map>()
-            .map((m) => _OverLimitInfo(
-                m['locale'] as String, m['actual'] as int, m['max'] as int))
+            .map(
+              (m) => _OverLimitInfo(
+                m['locale'] as String,
+                m['actual'] as int,
+                m['max'] as int,
+              ),
+            )
             .toList();
     final maxChars = generated?['max_chars_per_locale'] as int?;
 
@@ -103,9 +108,7 @@ class HumanReviewStep extends Step {
 
     final confirmation = (await _prompt(
       "  Proceed with commit, tag, and build? Type 'yes' to continue:",
-    ))
-        ?.trim()
-        .toLowerCase();
+    ))?.trim().toLowerCase();
     if (confirmation != 'yes') {
       throw HumanReviewAborted(
         'User did not confirm release — aborting pipeline.',
@@ -136,16 +139,18 @@ class HumanReviewStep extends Step {
     }
     if (stillOver.isEmpty) return;
     if (context.options.allowOverLimit) {
-      final summary =
-          stillOver.map((e) => '${e.locale} (${e.actual}/${e.max})').join(', ');
+      final summary = stillOver
+          .map((e) => '${e.locale} (${e.actual}/${e.max})')
+          .join(', ');
       context.logger.warn(
         'Proceeding with over-limit content per --allow-over-limit: '
         '$summary',
       );
       return;
     }
-    final summary =
-        stillOver.map((e) => '${e.locale} (${e.actual}/${e.max})').join(', ');
+    final summary = stillOver
+        .map((e) => '${e.locale} (${e.actual}/${e.max})')
+        .join(', ');
     throw HumanReviewAborted(
       'Some locales are still over the $maxChars-character limit: '
       '$summary. Edit the files to fit, or re-run with '

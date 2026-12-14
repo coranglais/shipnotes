@@ -33,7 +33,7 @@ class _MockLLMProvider implements LLMProvider {
   /// Returns successive responses on successive `complete` calls.
   /// Falls back to the last response if the list runs out.
   _MockLLMProvider.sequenced(List<String> responses)
-      : _responses = List.from(responses);
+    : _responses = List.from(responses);
 
   int get callCount => _callCount;
 
@@ -43,8 +43,9 @@ class _MockLLMProvider implements LLMProvider {
     required int maxTokens,
     String? model,
   }) async {
-    final idx =
-        _callCount < _responses.length ? _callCount : _responses.length - 1;
+    final idx = _callCount < _responses.length
+        ? _callCount
+        : _responses.length - 1;
     _callCount++;
     return _responses[idx];
   }
@@ -77,15 +78,11 @@ class _NullSink implements IOSink {
 
 /// Repeated fixture setup. Returns the fixture's working dir; the
 /// bare-origin dir is registered with `addTearDown` internally.
-Future<String> _setupFixture({
-  required String pubspecVersion,
-}) async {
+Future<String> _setupFixture({required String pubspecVersion}) async {
   final fixtureDir = await Directory.systemTemp.createTemp(
     'shipnotes_integration_',
   );
-  final originDir = await Directory.systemTemp.createTemp(
-    'shipnotes_origin_',
-  );
+  final originDir = await Directory.systemTemp.createTemp('shipnotes_origin_');
   addTearDown(() async {
     if (fixtureDir.existsSync()) {
       await fixtureDir.delete(recursive: true);
@@ -149,26 +146,34 @@ pipeline:
 
   final l10nDir = Directory(p.join(fixtureDir.path, 'lib', 'l10n'));
   await l10nDir.create(recursive: true);
-  await File(p.join(l10nDir.path, 'app_en.arb')).writeAsString(
-    jsonEncode({'hello': 'Hello', 'goodbye': 'Goodbye'}),
-  );
-  await File(p.join(l10nDir.path, 'app_es.arb')).writeAsString(
-    jsonEncode({'hello': 'Hola', 'goodbye': 'Adios'}),
-  );
+  await File(
+    p.join(l10nDir.path, 'app_en.arb'),
+  ).writeAsString(jsonEncode({'hello': 'Hello', 'goodbye': 'Goodbye'}));
+  await File(
+    p.join(l10nDir.path, 'app_es.arb'),
+  ).writeAsString(jsonEncode({'hello': 'Hola', 'goodbye': 'Adios'}));
 
-  await File(p.join(fixtureDir.path, '.gitignore')).writeAsString(
-    '.dart_tool/\nbuild/\n.shipnotes/\n',
-  );
+  await File(
+    p.join(fixtureDir.path, '.gitignore'),
+  ).writeAsString('.dart_tool/\nbuild/\n.shipnotes/\n');
 
   await _run(fixtureDir.path, 'git', ['init', '-q', '-b', 'main']);
   await _run(fixtureDir.path, 'git', ['config', 'user.email', 'test@test.com']);
   await _run(fixtureDir.path, 'git', ['config', 'user.name', 'Test']);
   await _run(fixtureDir.path, 'git', ['config', 'commit.gpgsign', 'false']);
   await _run(fixtureDir.path, 'git', ['add', '.']);
-  await _run(
-      fixtureDir.path, 'git', ['commit', '-q', '-m', 'chore: initial fixture']);
-  await _run(
-      fixtureDir.path, 'git', ['remote', 'add', 'origin', originDir.path]);
+  await _run(fixtureDir.path, 'git', [
+    'commit',
+    '-q',
+    '-m',
+    'chore: initial fixture',
+  ]);
+  await _run(fixtureDir.path, 'git', [
+    'remote',
+    'add',
+    'origin',
+    originDir.path,
+  ]);
   await _run(fixtureDir.path, 'git', ['push', '-u', 'origin', 'main']);
 
   Future<void> addCommit(String subject) async {
@@ -293,16 +298,16 @@ pipeline:
 
       final l10nDir = Directory(p.join(fixtureDir.path, 'lib', 'l10n'));
       await l10nDir.create(recursive: true);
-      await File(p.join(l10nDir.path, 'app_en.arb')).writeAsString(
-        jsonEncode({'hello': 'Hello', 'goodbye': 'Goodbye'}),
-      );
-      await File(p.join(l10nDir.path, 'app_es.arb')).writeAsString(
-        jsonEncode({'hello': 'Hola', 'goodbye': 'Adios'}),
-      );
+      await File(
+        p.join(l10nDir.path, 'app_en.arb'),
+      ).writeAsString(jsonEncode({'hello': 'Hello', 'goodbye': 'Goodbye'}));
+      await File(
+        p.join(l10nDir.path, 'app_es.arb'),
+      ).writeAsString(jsonEncode({'hello': 'Hola', 'goodbye': 'Adios'}));
 
-      await File(p.join(fixtureDir.path, '.gitignore')).writeAsString(
-        '.dart_tool/\nbuild/\n.shipnotes/\n',
-      );
+      await File(
+        p.join(fixtureDir.path, '.gitignore'),
+      ).writeAsString('.dart_tool/\nbuild/\n.shipnotes/\n');
 
       // --- Initialize git and commit the fixture. ---
       await _run(fixtureDir.path, 'git', ['init', '-q', '-b', 'main']);
@@ -312,11 +317,7 @@ pipeline:
         'test@test.com',
       ]);
       await _run(fixtureDir.path, 'git', ['config', 'user.name', 'Test']);
-      await _run(fixtureDir.path, 'git', [
-        'config',
-        'commit.gpgsign',
-        'false',
-      ]);
+      await _run(fixtureDir.path, 'git', ['config', 'commit.gpgsign', 'false']);
       await _run(fixtureDir.path, 'git', ['add', '.']);
       await _run(fixtureDir.path, 'git', [
         'commit',
@@ -363,13 +364,15 @@ pipeline:
       // 500-char limit (Romance-language verbosity simulated). Exercises
       // the auto-retry path end-to-end through the pipeline.
       final initialResponse = jsonEncode({
-        'en': 'New:\n- Added amazing new capability\n- Added another '
+        'en':
+            'New:\n- Added amazing new capability\n- Added another '
             'user-visible improvement\n\nFixed:\n- Resolved annoying '
             'bug\n- Edge-case handling',
         'es': 'a' * 600,
       });
       final retryResponse = jsonEncode({
-        'es': 'Nuevo:\n- Añadida capacidad increible\n- Añadida otra '
+        'es':
+            'Nuevo:\n- Añadida capacidad increible\n- Añadida otra '
             'mejora visible\n\nCorregido:\n- Resuelto error molesto\n'
             '- Manejo de caso limite',
       });
@@ -385,10 +388,7 @@ pipeline:
         String? workingDirectory,
       }) async {
         final artifact = File(
-          p.join(
-            workingDirectory!,
-            config.pipeline.buildOutput,
-          ),
+          p.join(workingDirectory!, config.pipeline.buildOutput),
         );
         await Directory(artifact.parent.path).create(recursive: true);
         await artifact.writeAsString('fake-aab-bytes');
@@ -397,7 +397,8 @@ pipeline:
 
       final steps = <Step>[
         PreflightStep(
-            environment: const {'SHIPNOTES_ANTHROPIC_KEY': 'fake-key'}),
+          environment: const {'SHIPNOTES_ANTHROPIC_KEY': 'fake-key'},
+        ),
         VersionBumpStep(),
         CollectCommitsStep(),
         GenerateNotesStep(llmProvider: mockProvider),
@@ -436,25 +437,21 @@ pipeline:
       expect(enFile.existsSync(), isTrue);
       expect(esFile.existsSync(), isTrue);
       expect(await enFile.readAsString(), contains('amazing new capability'));
-      expect(
-        await esFile.readAsString(),
-        contains('capacidad increible'),
-      );
+      expect(await esFile.readAsString(), contains('capacidad increible'));
 
       // --- Assert: release commit created. ---
-      final logResult = await Process.run(
-        'git',
-        ['log', '--oneline', '-1'],
-        workingDirectory: fixtureDir.path,
-      );
+      final logResult = await Process.run('git', [
+        'log',
+        '--oneline',
+        '-1',
+      ], workingDirectory: fixtureDir.path);
       expect(logResult.stdout.toString(), contains('Release v0.1.1+2'));
 
       // --- Assert: annotated tag created. ---
-      final tagResult = await Process.run(
-        'git',
-        ['tag', '--list'],
-        workingDirectory: fixtureDir.path,
-      );
+      final tagResult = await Process.run('git', [
+        'tag',
+        '--list',
+      ], workingDirectory: fixtureDir.path);
       expect(tagResult.stdout.toString(), contains('v0.1.1+2'));
 
       // --- Assert: build artifact exists. ---
@@ -469,12 +466,13 @@ pipeline:
         p.join(fixtureDir.path, '.shipnotes', 'state'),
       );
       expect(stateDir.existsSync(), isTrue);
-      final stateFiles = stateDir
-          .listSync()
-          .whereType<File>()
-          .map((f) => p.basename(f.path))
-          .toList()
-        ..sort();
+      final stateFiles =
+          stateDir
+              .listSync()
+              .whereType<File>()
+              .map((f) => p.basename(f.path))
+              .toList()
+            ..sort();
       expect(stateFiles, [
         '01_preflight.json',
         '02_version_bump.json',
@@ -489,15 +487,9 @@ pipeline:
 
       // --- Assert: pipeline reported all 9 steps complete. ---
       expect(result.completedSteps, 9);
-      expect(
-        result.stepOutputs['version_bump']?['new_version'],
-        '0.1.1+2',
-      );
+      expect(result.stepOutputs['version_bump']?['new_version'], '0.1.1+2');
       expect(result.stepOutputs['commit_and_tag']?['tag'], 'v0.1.1+2');
-      expect(
-        result.stepOutputs['generate_notes']?['locale_count'],
-        2,
-      );
+      expect(result.stepOutputs['generate_notes']?['locale_count'], 2);
 
       // --- Assert: retry path was exercised end-to-end. ---
       // Initial call returned an over-limit es; second call shortened
@@ -551,7 +543,8 @@ pipeline:
       expect(
         await File(pubspecPath).readAsString(),
         pubspecBefore,
-        reason: 'dry-run must not mutate pubspec.yaml — that was the root '
+        reason:
+            'dry-run must not mutate pubspec.yaml — that was the root '
             'cause of the double-bump and tag/content-mismatch bugs',
       );
 
@@ -564,16 +557,15 @@ pipeline:
       );
 
       // Notes did land in the preview directory.
-      final dryRunDir = Directory(
-        p.join(fixturePath, '.shipnotes', 'dry-run'),
-      );
+      final dryRunDir = Directory(p.join(fixturePath, '.shipnotes', 'dry-run'));
       expect(dryRunDir.existsSync(), isTrue);
-      final dryRunFiles = dryRunDir
-          .listSync()
-          .whereType<File>()
-          .map((f) => p.basename(f.path))
-          .toList()
-        ..sort();
+      final dryRunFiles =
+          dryRunDir
+              .listSync()
+              .whereType<File>()
+              .map((f) => p.basename(f.path))
+              .toList()
+            ..sort();
       expect(dryRunFiles, ['en.txt', 'es.txt']);
 
       // No checkpoint state was persisted.
@@ -584,112 +576,104 @@ pipeline:
       );
 
       // No release commit, no tag.
-      final lastCommit = await Process.run(
-        'git',
-        ['log', '--oneline', '-1'],
-        workingDirectory: fixturePath,
-      );
+      final lastCommit = await Process.run('git', [
+        'log',
+        '--oneline',
+        '-1',
+      ], workingDirectory: fixturePath);
       expect(
         lastCommit.stdout.toString(),
         isNot(contains('Release')),
         reason: 'dry-run must not commit',
       );
-      final tags = await Process.run(
-        'git',
-        ['tag', '--list'],
-        workingDirectory: fixturePath,
-      );
+      final tags = await Process.run('git', [
+        'tag',
+        '--list',
+      ], workingDirectory: fixturePath);
       expect(tags.stdout.toString().trim(), isEmpty);
     },
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
-  test(
-    'dry-run followed by real run produces a single, correct bump '
-    '(no double-bump regression)',
-    () async {
-      // This is the regression test for the pre-fix bug surfaced in
-      // the V1 readiness audit: under the old behavior, a --dry-run
-      // would write 0.1.0+1 → 0.1.1+2 in pubspec, and a subsequent
-      // real run could then bump 0.1.1+2 → 0.1.2+3 (double-bump) or
-      // produce a tag/content mismatch. After the fix, dry-run leaves
-      // pubspec untouched, so the real run reads the original version
-      // and the tag matches the committed pubspec content.
-      final fixturePath = await _setupFixture(pubspecVersion: '0.1.0+1');
-      final pubspecPath = p.join(fixturePath, 'pubspec.yaml');
+  test('dry-run followed by real run produces a single, correct bump '
+      '(no double-bump regression)', () async {
+    // This is the regression test for the pre-fix bug surfaced in
+    // the V1 readiness audit: under the old behavior, a --dry-run
+    // would write 0.1.0+1 → 0.1.1+2 in pubspec, and a subsequent
+    // real run could then bump 0.1.1+2 → 0.1.2+3 (double-bump) or
+    // produce a tag/content mismatch. After the fix, dry-run leaves
+    // pubspec untouched, so the real run reads the original version
+    // and the tag matches the committed pubspec content.
+    final fixturePath = await _setupFixture(pubspecVersion: '0.1.0+1');
+    final pubspecPath = p.join(fixturePath, 'pubspec.yaml');
 
-      final config = await ShipnotesConfig.load(
-        p.join(fixturePath, 'shipnotes.yaml'),
-      );
-      final logger = Logger(
-        level: LogLevel.error,
-        sink: _NullSink(),
-        errorSink: _NullSink(),
-      );
+    final config = await ShipnotesConfig.load(
+      p.join(fixturePath, 'shipnotes.yaml'),
+    );
+    final logger = Logger(
+      level: LogLevel.error,
+      sink: _NullSink(),
+      errorSink: _NullSink(),
+    );
 
-      // --- Dry-run first. ---
-      final dryRunProvider = _MockLLMProvider(
-        jsonEncode({'en': 'preview', 'es': 'vista previa'}),
-      );
-      final dryRunPipeline = Pipeline(
-        _buildSteps(
-          provider: dryRunProvider,
-          buildOutput: config.pipeline.buildOutput,
-        ),
-        config,
-        logger,
-        workingDirectory: fixturePath,
-      );
-      await dryRunPipeline.run(
-        options: const StepOptions(dryRun: true, skipConfirmation: true),
-      );
+    // --- Dry-run first. ---
+    final dryRunProvider = _MockLLMProvider(
+      jsonEncode({'en': 'preview', 'es': 'vista previa'}),
+    );
+    final dryRunPipeline = Pipeline(
+      _buildSteps(
+        provider: dryRunProvider,
+        buildOutput: config.pipeline.buildOutput,
+      ),
+      config,
+      logger,
+      workingDirectory: fixturePath,
+    );
+    await dryRunPipeline.run(
+      options: const StepOptions(dryRun: true, skipConfirmation: true),
+    );
 
-      // --- Real run with a fresh pipeline. ---
-      final realProvider = _MockLLMProvider(
-        jsonEncode({'en': 'released', 'es': 'lanzado'}),
-      );
-      final realPipeline = Pipeline(
-        _buildSteps(
-          provider: realProvider,
-          buildOutput: config.pipeline.buildOutput,
-        ),
-        config,
-        logger,
-        workingDirectory: fixturePath,
-      );
-      await realPipeline.run(
-        options: const StepOptions(skipConfirmation: true),
-      );
+    // --- Real run with a fresh pipeline. ---
+    final realProvider = _MockLLMProvider(
+      jsonEncode({'en': 'released', 'es': 'lanzado'}),
+    );
+    final realPipeline = Pipeline(
+      _buildSteps(
+        provider: realProvider,
+        buildOutput: config.pipeline.buildOutput,
+      ),
+      config,
+      logger,
+      workingDirectory: fixturePath,
+    );
+    await realPipeline.run(options: const StepOptions(skipConfirmation: true));
 
-      // pubspec was bumped exactly once: 0.1.0+1 → 0.1.1+2.
-      // Anything else (e.g. 0.1.2+3) indicates the double-bump bug.
-      expect(
-        await File(pubspecPath).readAsString(),
-        contains('version: 0.1.1+2'),
-        reason: 'real run after dry-run must bump from the original '
-            'version, not from a dry-run mutation',
-      );
+    // pubspec was bumped exactly once: 0.1.0+1 → 0.1.1+2.
+    // Anything else (e.g. 0.1.2+3) indicates the double-bump bug.
+    expect(
+      await File(pubspecPath).readAsString(),
+      contains('version: 0.1.1+2'),
+      reason:
+          'real run after dry-run must bump from the original '
+          'version, not from a dry-run mutation',
+    );
 
-      // Tag matches what was committed.
-      final tags = await Process.run(
-        'git',
-        ['tag', '--list'],
-        workingDirectory: fixturePath,
-      );
-      expect(tags.stdout.toString(), contains('v0.1.1+2'));
-      expect(
-        tags.stdout.toString(),
-        isNot(contains('v0.1.2+3')),
-        reason: 'no double-bump',
-      );
+    // Tag matches what was committed.
+    final tags = await Process.run('git', [
+      'tag',
+      '--list',
+    ], workingDirectory: fixturePath);
+    expect(tags.stdout.toString(), contains('v0.1.1+2'));
+    expect(
+      tags.stdout.toString(),
+      isNot(contains('v0.1.2+3')),
+      reason: 'no double-bump',
+    );
 
-      // Real-run release notes are version-keyed at v0.1.1+2.
-      expect(
-        Directory(p.join(fixturePath, 'release_notes', 'v0.1.1+2'))
-            .existsSync(),
-        isTrue,
-      );
-    },
-    timeout: const Timeout(Duration(seconds: 60)),
-  );
+    // Real-run release notes are version-keyed at v0.1.1+2.
+    expect(
+      Directory(p.join(fixturePath, 'release_notes', 'v0.1.1+2')).existsSync(),
+      isTrue,
+    );
+  }, timeout: const Timeout(Duration(seconds: 60)));
 }

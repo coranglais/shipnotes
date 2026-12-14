@@ -24,9 +24,9 @@ class Logger {
   final bool _useColors;
 
   Logger({this.level = LogLevel.info, IOSink? sink, IOSink? errorSink})
-      : _sink = sink ?? stdout,
-        _errSink = errorSink ?? stderr,
-        _useColors = sink == null && stdout.hasTerminal;
+    : _sink = sink ?? stdout,
+      _errSink = errorSink ?? stderr,
+      _useColors = sink == null && stdout.hasTerminal;
 
   static const _reset = '\x1B[0m';
   static const _dim = '\x1B[2m';

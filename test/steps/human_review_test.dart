@@ -73,38 +73,38 @@ class _BufferSink implements IOSink {
 }
 
 ShipnotesConfig _config() => const ShipnotesConfig(
-      app: AppConfig(name: 'T', description: 'T', audience: 'T'),
-      versionSource: VersionSourceConfig(type: 'pubspec', path: 'pubspec.yaml'),
-      commitSource: CommitSourceConfig(
-        type: 'git',
-        skipPrefixes: [],
-        includeBody: false,
-      ),
-      output: OutputConfig(
-        formatter: 'play_store',
-        directory: 'release_notes/',
-        filenamePattern: '{locale}.txt',
-        locales: ['en'],
-      ),
-      llm: LlmConfig(
-        provider: 'anthropic',
-        model: 'claude-opus-4-7',
-        maxTokens: 2000,
-      ),
-      pipeline: PipelineConfig(
-        requireCleanGit: true,
-        requireMainBranch: true,
-        runDartAnalyze: true,
-        runDartFormatCheck: true,
-        runTests: true,
-        runArbConsistencyCheck: true,
-        arbDirectory: null,
-        arbTemplate: null,
-        buildCommand: 'echo',
-        buildOutput: 'out',
-        upload: UploadConfig(enabled: false),
-      ),
-    );
+  app: AppConfig(name: 'T', description: 'T', audience: 'T'),
+  versionSource: VersionSourceConfig(type: 'pubspec', path: 'pubspec.yaml'),
+  commitSource: CommitSourceConfig(
+    type: 'git',
+    skipPrefixes: [],
+    includeBody: false,
+  ),
+  output: OutputConfig(
+    formatter: 'play_store',
+    directory: 'release_notes/',
+    filenamePattern: '{locale}.txt',
+    locales: ['en'],
+  ),
+  llm: LlmConfig(
+    provider: 'anthropic',
+    model: 'claude-opus-4-7',
+    maxTokens: 2000,
+  ),
+  pipeline: PipelineConfig(
+    requireCleanGit: true,
+    requireMainBranch: true,
+    runDartAnalyze: true,
+    runDartFormatCheck: true,
+    runTests: true,
+    runArbConsistencyCheck: true,
+    arbDirectory: null,
+    arbTemplate: null,
+    buildCommand: 'echo',
+    buildOutput: 'out',
+    upload: UploadConfig(enabled: false),
+  ),
+);
 
 StepContext _ctx({
   required bool skipConfirmation,
@@ -113,30 +113,25 @@ StepContext _ctx({
   int? maxCharsPerLocale,
   bool allowOverLimit = false,
   Logger? logger,
-}) =>
-    StepContext(
-      config: _config(),
-      logger: logger ??
-          Logger(
-            level: LogLevel.error,
-            sink: _NullSink(),
-            errorSink: _NullSink(),
-          ),
-      previousOutputs: {
-        'generate_notes': {
-          'files_written': filesWritten,
-          'locale_count': filesWritten.length,
-          if (maxCharsPerLocale != null)
-            'max_chars_per_locale': maxCharsPerLocale,
-          'over_limit_locales': overLimitLocales,
-        },
-      },
-      options: StepOptions(
-        skipConfirmation: skipConfirmation,
-        allowOverLimit: allowOverLimit,
-      ),
-      workingDirectory: '/tmp',
-    );
+}) => StepContext(
+  config: _config(),
+  logger:
+      logger ??
+      Logger(level: LogLevel.error, sink: _NullSink(), errorSink: _NullSink()),
+  previousOutputs: {
+    'generate_notes': {
+      'files_written': filesWritten,
+      'locale_count': filesWritten.length,
+      if (maxCharsPerLocale != null) 'max_chars_per_locale': maxCharsPerLocale,
+      'over_limit_locales': overLimitLocales,
+    },
+  },
+  options: StepOptions(
+    skipConfirmation: skipConfirmation,
+    allowOverLimit: allowOverLimit,
+  ),
+  workingDirectory: '/tmp',
+);
 
 void main() {
   group('HumanReviewStep', () {
@@ -348,69 +343,68 @@ void main() {
       },
     );
 
-    test(
-      '--skip-confirmation still enforces length budget against on-disk '
-      'files',
-      () async {
-        final tempDir = await Directory.systemTemp.createTemp(
-          'shipnotes_review_skip_',
-        );
-        addTearDown(() async {
-          if (tempDir.existsSync()) await tempDir.delete(recursive: true);
-        });
-        final frFile = File(p.join(tempDir.path, 'fr.txt'));
-        await frFile.writeAsString('y' * 600);
+    test('--skip-confirmation still enforces length budget against on-disk '
+        'files', () async {
+      final tempDir = await Directory.systemTemp.createTemp(
+        'shipnotes_review_skip_',
+      );
+      addTearDown(() async {
+        if (tempDir.existsSync()) await tempDir.delete(recursive: true);
+      });
+      final frFile = File(p.join(tempDir.path, 'fr.txt'));
+      await frFile.writeAsString('y' * 600);
 
-        final step = HumanReviewStep(
-          prompt: (_) async => 'should-not-be-called',
-          environment: const {},
-        );
-        await expectLater(
-          step.run(
-            _ctx(
-              skipConfirmation: true,
-              filesWritten: [frFile.path],
-              overLimitLocales: const [
-                {'locale': 'fr', 'actual': 600, 'max': 500},
-              ],
-              maxCharsPerLocale: 500,
-            ),
+      final step = HumanReviewStep(
+        prompt: (_) async => 'should-not-be-called',
+        environment: const {},
+      );
+      await expectLater(
+        step.run(
+          _ctx(
+            skipConfirmation: true,
+            filesWritten: [frFile.path],
+            overLimitLocales: const [
+              {'locale': 'fr', 'actual': 600, 'max': 500},
+            ],
+            maxCharsPerLocale: 500,
           ),
-          throwsA(isA<HumanReviewAborted>()),
+        ),
+        throwsA(isA<HumanReviewAborted>()),
+      );
+    });
+
+    test(
+      'EDITOR prompt runs editor on yes and still asks for confirm',
+      () async {
+        var editorCalled = false;
+        String? editorPath;
+        var questionsAsked = 0;
+        final step = HumanReviewStep(
+          prompt: (q) async {
+            questionsAsked += 1;
+            // First question is "Open in vim?" — accept default.
+            // Second question is the final confirmation — answer "yes".
+            return questionsAsked == 1 ? '' : 'yes';
+          },
+          editorRunner: (editor, path) async {
+            editorCalled = true;
+            editorPath = path;
+          },
+          environment: const {'EDITOR': 'vim'},
         );
+        final out = await step.run(
+          _ctx(
+            skipConfirmation: false,
+            filesWritten: const [
+              'release_notes/v1.0.0/en.txt',
+              'release_notes/v1.0.0/fr.txt',
+            ],
+          ),
+        );
+        expect(editorCalled, isTrue);
+        expect(editorPath, endsWith('en.txt'));
+        expect(out['confirmed_at'], isA<String>());
       },
     );
-
-    test('EDITOR prompt runs editor on yes and still asks for confirm',
-        () async {
-      var editorCalled = false;
-      String? editorPath;
-      var questionsAsked = 0;
-      final step = HumanReviewStep(
-        prompt: (q) async {
-          questionsAsked += 1;
-          // First question is "Open in vim?" — accept default.
-          // Second question is the final confirmation — answer "yes".
-          return questionsAsked == 1 ? '' : 'yes';
-        },
-        editorRunner: (editor, path) async {
-          editorCalled = true;
-          editorPath = path;
-        },
-        environment: const {'EDITOR': 'vim'},
-      );
-      final out = await step.run(
-        _ctx(
-          skipConfirmation: false,
-          filesWritten: const [
-            'release_notes/v1.0.0/en.txt',
-            'release_notes/v1.0.0/fr.txt',
-          ],
-        ),
-      );
-      expect(editorCalled, isTrue);
-      expect(editorPath, endsWith('en.txt'));
-      expect(out['confirmed_at'], isA<String>());
-    });
   });
 }

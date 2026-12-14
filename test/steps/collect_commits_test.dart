@@ -21,8 +21,7 @@ class _FakeCommitSource implements CommitSource {
   @override
   Future<String?> lastReleaseTag({
     String pattern = r'^v\d+\.\d+\.\d+$',
-  }) async =>
-      tag;
+  }) async => tag;
 }
 
 ShipnotesConfig _config({List<String> skipPrefixes = const []}) =>
@@ -64,18 +63,18 @@ ShipnotesConfig _config({List<String> skipPrefixes = const []}) =>
     );
 
 StepContext _ctx(ShipnotesConfig config) => StepContext(
-      config: config,
-      logger: Logger(level: LogLevel.error),
-      previousOutputs: const {},
-      options: const StepOptions(),
-      workingDirectory: '/tmp',
-    );
+  config: config,
+  logger: Logger(level: LogLevel.error),
+  previousOutputs: const {},
+  options: const StepOptions(),
+  workingDirectory: '/tmp',
+);
 
 Commit _c(String subject) => Commit(
-      sha: subject.hashCode.toRadixString(16),
-      subject: subject,
-      date: DateTime.parse('2026-04-23T10:00:00Z'),
-    );
+  sha: subject.hashCode.toRadixString(16),
+  subject: subject,
+  date: DateTime.parse('2026-04-23T10:00:00Z'),
+);
 
 void main() {
   group('CollectCommitsStep', () {
@@ -92,20 +91,14 @@ void main() {
       expect((out['commits'] as List).length, 2);
     });
 
-    test(
-      'handles absent prior tag by passing null to commitsSince',
-      () async {
-        final source = _FakeCommitSource(
-          tag: null,
-          commits: [_c('feat: first')],
-        );
-        final step = CollectCommitsStep(commitSource: source);
-        final out = await step.run(_ctx(_config()));
-        expect(source.receivedRef, isNull);
-        expect(out['previous_tag'], isNull);
-        expect(out['count'], 1);
-      },
-    );
+    test('handles absent prior tag by passing null to commitsSince', () async {
+      final source = _FakeCommitSource(tag: null, commits: [_c('feat: first')]);
+      final step = CollectCommitsStep(commitSource: source);
+      final out = await step.run(_ctx(_config()));
+      expect(source.receivedRef, isNull);
+      expect(out['previous_tag'], isNull);
+      expect(out['count'], 1);
+    });
 
     test('filters out commits whose type is in skip_prefixes', () async {
       final source = _FakeCommitSource(
@@ -123,25 +116,28 @@ void main() {
         _ctx(_config(skipPrefixes: const ['chore', 'refactor'])),
       );
       expect(out['count'], 3);
-      final subjects =
-          (out['commits'] as List).map((m) => (m as Map)['subject']).toList();
+      final subjects = (out['commits'] as List)
+          .map((m) => (m as Map)['subject'])
+          .toList();
       expect(subjects, containsAll(['feat: keep', 'no prefix', 'fix: keep']));
       expect(subjects, isNot(contains('chore: drop')));
       expect(subjects, isNot(contains('refactor: also drop')));
     });
 
-    test('zero commits after filtering still succeeds (warning only)',
-        () async {
-      final source = _FakeCommitSource(
-        tag: 'v1.0.0',
-        commits: [_c('chore: nothing'), _c('test: also nothing')],
-      );
-      final step = CollectCommitsStep(commitSource: source);
-      final out = await step.run(
-        _ctx(_config(skipPrefixes: const ['chore', 'test'])),
-      );
-      expect(out['count'], 0);
-      expect((out['commits'] as List), isEmpty);
-    });
+    test(
+      'zero commits after filtering still succeeds (warning only)',
+      () async {
+        final source = _FakeCommitSource(
+          tag: 'v1.0.0',
+          commits: [_c('chore: nothing'), _c('test: also nothing')],
+        );
+        final step = CollectCommitsStep(commitSource: source);
+        final out = await step.run(
+          _ctx(_config(skipPrefixes: const ['chore', 'test'])),
+        );
+        expect(out['count'], 0);
+        expect((out['commits'] as List), isEmpty);
+      },
+    );
   });
 }

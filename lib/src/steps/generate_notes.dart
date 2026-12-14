@@ -42,9 +42,9 @@ class GenerateNotesStep extends Step {
     LLMProvider? llmProvider,
     OutputFormatter? outputFormatter,
     PromptTemplate? promptTemplate,
-  })  : _explicitProvider = llmProvider,
-        _explicitFormatter = outputFormatter,
-        _explicitTemplate = promptTemplate;
+  }) : _explicitProvider = llmProvider,
+       _explicitFormatter = outputFormatter,
+       _explicitTemplate = promptTemplate;
 
   @override
   String get name => 'generate_notes';
@@ -88,7 +88,8 @@ class GenerateNotesStep extends Step {
     final commits = ((commitsOut['commits'] as List?) ?? const []).cast<Map>();
 
     final formatter = _explicitFormatter ?? _defaultFormatter(context);
-    final template = _explicitTemplate ??
+    final template =
+        _explicitTemplate ??
         await PromptTemplate.loadFromAsset(promptAssetPath);
     final values = _buildValues(context, versionOut, commits, formatter);
     final prompt = template.render(values);
@@ -104,15 +105,15 @@ class GenerateNotesStep extends Step {
     final maxChars = formatter.maxCharsPerLocale;
     var overLimit = _findOverLimit(localeToNotes, maxChars);
 
-    for (var attempt = 1;
-        attempt <= _maxRetries && overLimit.isNotEmpty;
-        attempt++) {
+    for (
+      var attempt = 1;
+      attempt <= _maxRetries && overLimit.isNotEmpty;
+      attempt++
+    ) {
       final summary = overLimit
           .map((e) => '${e.locale} (${e.actual} > ${e.max})')
           .join(', ');
-      context.logger.info(
-        '  Retry $attempt/$_maxRetries: shortening $summary',
-      );
+      context.logger.info('  Retry $attempt/$_maxRetries: shortening $summary');
       final retryPrompt = _buildRetryPrompt(overLimit, maxChars);
       final retryResponse = await provider.complete(
         prompt: retryPrompt,
@@ -125,8 +126,9 @@ class GenerateNotesStep extends Step {
     }
 
     if (overLimit.isNotEmpty) {
-      final summary =
-          overLimit.map((e) => '${e.locale} (${e.actual}/${e.max})').join(', ');
+      final summary = overLimit
+          .map((e) => '${e.locale} (${e.actual}/${e.max})')
+          .join(', ');
       context.logger.warn(
         'Retries did not converge; writing over-limit content for '
         'review: $summary',
@@ -176,11 +178,7 @@ class GenerateNotesStep extends Step {
       'locale_count': localeToNotes.length,
       'max_chars_per_locale': maxChars,
       'over_limit_locales': overLimit
-          .map((e) => {
-                'locale': e.locale,
-                'actual': e.actual,
-                'max': e.max,
-              })
+          .map((e) => {'locale': e.locale, 'actual': e.actual, 'max': e.max})
           .toList(),
     };
   }
@@ -239,11 +237,13 @@ the JSON object with no preamble and no markdown fences.
     final localesHuman = locales.map((l) => localeNames[l]!).join(', ');
     final localesJson = jsonEncode(locales);
 
-    final commitList = commits.map((c) {
-      final type = c['type'] as String?;
-      final subject = c['subject'] as String;
-      return type == null ? '- $subject' : '- $type: $subject';
-    }).join('\n');
+    final commitList = commits
+        .map((c) {
+          final type = c['type'] as String?;
+          final subject = c['subject'] as String;
+          return type == null ? '- $subject' : '- $type: $subject';
+        })
+        .join('\n');
 
     return {
       'app_name': context.config.app.name,
@@ -265,10 +265,7 @@ the JSON object with no preamble and no markdown fences.
   /// told not to.
   static Map<String, String> _parseJsonResponse(String response) {
     var cleaned = response.trim();
-    final fence = RegExp(
-      r'^```(?:json)?\s*\n?(.*?)\n?\s*```$',
-      dotAll: true,
-    );
+    final fence = RegExp(r'^```(?:json)?\s*\n?(.*?)\n?\s*```$', dotAll: true);
     final match = fence.firstMatch(cleaned);
     if (match != null) {
       cleaned = match.group(1)!.trim();
