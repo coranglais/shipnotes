@@ -14,13 +14,20 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        # 3.11.5 is the development SDK; stable catches breakage on newer
+        # releases.
+        sdk: ['3.11.5', stable]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: dart-lang/setup-dart@v1
         with:
-          sdk: stable
+          sdk: ${{ matrix.sdk }}
       - run: dart pub get
-      - run: dart format --output=none --set-exit-if-changed .
+      # Formatter output varies between SDK releases, so the format check
+      # runs only on the pinned development SDK. Bump the pin above when the
+      # local SDK changes.
+      - if: matrix.sdk != 'stable'
+        run: dart format --output=none --set-exit-if-changed .
       - run: dart analyze
       - run: dart test

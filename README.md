@@ -155,7 +155,7 @@ dart format --output=none --set-exit-if-changed .
 dart test
 ```
 
-All tests run offline: the Anthropic API is mocked, and the integration test drives the full pipeline against a throwaway git repo with a local bare remote. You need `git` and `dart` on `PATH`; Flutter is not required.
+All tests run offline: the Anthropic API is mocked, and the integration test drives the full pipeline against a throwaway git repo with a local bare remote. You need `git` and `dart` on `PATH`; Flutter is not required. Formatter output varies between Dart releases, so CI runs the format check on Dart 3.11.5 only; use that version if you want the check to match locally.
 
 ## How this was built
 
